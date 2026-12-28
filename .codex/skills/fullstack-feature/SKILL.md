@@ -29,7 +29,7 @@ Utiliser cette skill lorsqu'une feature necessite :
 ## Rules
 
 - respecter les couches `domain`, `application`, `infrastructure` et `api`
-- toute evolution JPA ayant un impact SQL inclut une migration Flyway versionnee dans les resources du backend API concerne
+- toute evolution JPA ayant un impact SQL inclut une migration Flyway versionnee dans le repertoire externe du backend concerne
 - les migrations de `cybermanager` vivent dans `configuration/backends/cybermanager/db/migration`
 - les migrations de `auth` vivent dans `configuration/backends/auth/db/migration`
 - les migrations SQL sont externes aux JAR et chargees via un emplacement `filesystem:` absolu fourni au demarrage
@@ -66,6 +66,7 @@ Utiliser cette skill lorsqu'une feature necessite :
 8. Verifier le mode Flyway sur base vide puis la validation Hibernate.
 9. Rechercher et exclure tout bootstrap ou seed de donnees hors migration du premier administrateur.
 10. Verifier le respect DDD et la coherence API/UI.
+    - Pour un rapport filtrable exportable, vérifier les bornes, les critères appliqués, les totaux et les valeurs historiques sur l'écran et dans le fichier. Les tests doivent couvrir l'export depuis une page intermédiaire lorsqu'il y a une pagination.
 11. Mettre a jour la documentation de feature si le comportement livre evolue.
 
 ## Output format

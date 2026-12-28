@@ -1,25 +1,48 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import type { Subscription } from 'rxjs';
 
-import type { DayCustomer, MonitoringCustomerDetail } from '../models/monitoring.models';
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
+import type { DayCustomer, MonitoringCustomerDetail, MonitoringPeriod, VatActivity } from '../models/monitoring.models';
 import { MonitoringApiService } from '../services/monitoring-api.service';
 
 @Component({
   selector: 'app-monitoring-page',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ResultMessageDirective],
   templateUrl: './monitoring-page.component.html',
   styleUrl: './monitoring-page.component.css',
 })
 export class MonitoringPageComponent {
+  private readonly vatDragType = 'application/x-cybermanager-vat';
   private readonly api = inject(MonitoringApiService);
+  private readonly destroyRef = inject(DestroyRef);
+  private customersRequest?: Subscription;
+  private detailRequest?: Subscription;
   readonly pageSizeOptions = [5, 10, 15, 20];
 
+  readonly startDate = signal(this.today());
+  readonly endDate = signal(this.startDate());
+  readonly appliedPeriod = signal<MonitoringPeriod>({ startDate: this.startDate(), endDate: this.endDate() });
+  readonly periodError = computed(() => {
+    if (!this.startDate() || !this.endDate()) {
+      return 'Renseignez les deux dates.';
+    }
+    return this.endDate() < this.startDate() ? 'La date de fin doit être égale ou postérieure à la date de début.' : '';
+  });
+  readonly loadingCustomers = signal(false);
+  readonly customersReady = signal(false);
   readonly customers = signal<DayCustomer[]>([]);
   readonly detail = signal<MonitoringCustomerDetail | null>(null);
+  readonly showVatDetail = signal(false);
+  readonly draggingVat = signal(false);
+  readonly vatActivity = signal<VatActivity[] | null>(null);
+  readonly vatError = signal('');
   readonly error = signal('');
   readonly showFilters = signal(false);
+  readonly showCustomerList = signal(false);
   readonly draggedCustomerId = signal<string | null>(null);
   readonly customerFilter = signal('');
   readonly stateFilter = signal('ALL');
@@ -29,11 +52,13 @@ export class MonitoringPageComponent {
   readonly showFullHistory = signal(false);
   readonly currentSalesPage = signal(1);
   readonly currentSessionsPage = signal(1);
-  readonly stateOptions = computed(() =>
-    [...new Set(this.customers().map((item) => item.state).filter((state) => state.trim().length > 0))].sort((left, right) =>
-      left.localeCompare(right, 'fr', { sensitivity: 'base' }),
-    ),
-  );
+  readonly stateOptions = computed(() => {
+    const states = new Set(this.customers().map((item) => item.state).filter((state) => state.trim().length > 0));
+    if (this.stateFilter() !== 'ALL') {
+      states.add(this.stateFilter());
+    }
+    return [...states].sort((left, right) => left.localeCompare(right, 'fr', { sensitivity: 'base' }));
+  });
   readonly filteredCustomers = computed(() => {
     const term = this.customerFilter().trim().toLowerCase();
     return this.customers().filter((item) => {
@@ -53,6 +78,14 @@ export class MonitoringPageComponent {
   });
   readonly totalCollected = computed(() => this.filteredCustomers().reduce((sum, item) => sum + item.collectedTotal, 0));
   readonly totalDebtCreated = computed(() => this.filteredCustomers().reduce((sum, item) => sum + item.debtTotal, 0));
+  readonly totalVat = computed(() => this.filteredCustomers().reduce((cents, item) => cents + Math.round(item.vatTotal * 100), 0) / 100);
+  readonly missingVatCount = computed(() => this.filteredCustomers().reduce((sum, item) => sum + item.missingVatCount, 0));
+  readonly filteredVatActivity = computed(() => {
+    const names = new Map(this.filteredCustomers().map((customer) => [customer.customerId, customer.name]));
+    return (this.vatActivity() ?? [])
+      .filter((item) => names.has(item.customerId))
+      .map((item) => ({ ...item, customerName: names.get(item.customerId) }));
+  });
   readonly salesTotalPages = computed(() => Math.max(1, Math.ceil((this.detail()?.sales.length ?? 0) / 10)));
   readonly sessionsTotalPages = computed(() => Math.max(1, Math.ceil((this.detail()?.sessions.length ?? 0) / 10)));
   readonly visibleSales = computed(() => {
@@ -88,7 +121,8 @@ export class MonitoringPageComponent {
       this.closeDetail();
       return;
     }
-    this.api.customer(customerId).subscribe({
+    this.closeDetail();
+    this.detailRequest = this.api.customer(customerId, this.appliedPeriod()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (value) => {
         this.detail.set(value);
         this.showFullHistory.set(false);
@@ -101,8 +135,39 @@ export class MonitoringPageComponent {
   }
 
   closeDetail(): void {
+    this.detailRequest?.unsubscribe();
     this.detail.set(null);
+    this.showVatDetail.set(false);
+    this.vatActivity.set(null);
+    this.vatError.set('');
     this.showFullHistory.set(false);
+  }
+
+  openVatDetail(): void {
+    this.closeDetail();
+    this.showVatDetail.set(true);
+    this.detailRequest = this.api.vat(this.appliedPeriod()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (value) => this.vatActivity.set(value),
+      error: (error: HttpErrorResponse) => this.vatError.set(this.resolveHttpError(error, 'Chargement du détail de TVA impossible')),
+    });
+  }
+
+  startVatDrag(event: DragEvent): void {
+    this.draggingVat.set(true);
+    if (event.dataTransfer) {
+      event.dataTransfer.setData(this.vatDragType, 'vat');
+      event.dataTransfer.effectAllowed = 'copy';
+    }
+  }
+
+  applyPeriod(): void {
+    const startDate = this.startDate();
+    const endDate = this.endDate();
+    const applied = this.appliedPeriod();
+    if (!this.periodError() && (startDate !== applied.startDate || endDate !== applied.endDate || !this.customersReady())) {
+      this.appliedPeriod.set({ startDate, endDate });
+      this.loadCustomers();
+    }
   }
 
   updateCustomerFilter(value: string): void {
@@ -141,12 +206,17 @@ export class MonitoringPageComponent {
   allowDetailDrop(event: DragEvent): void {
     event.preventDefault();
     if (event.dataTransfer) {
-      event.dataTransfer.dropEffect = 'move';
+      event.dataTransfer.dropEffect = this.draggingVat() ? 'copy' : 'move';
     }
   }
 
   dropCustomerInDetail(event: DragEvent): void {
     event.preventDefault();
+    if (this.draggingVat() || event.dataTransfer?.types.includes(this.vatDragType)) {
+      this.draggingVat.set(false);
+      this.openVatDetail();
+      return;
+    }
     const customerId = event.dataTransfer?.getData('text/plain') || this.draggedCustomerId();
     this.draggedCustomerId.set(null);
     if (!customerId) {
@@ -203,14 +273,32 @@ export class MonitoringPageComponent {
   }
 
   private loadCustomers(): void {
-    this.api.customers().subscribe({
+    this.customersRequest?.unsubscribe();
+    this.closeDetail();
+    this.endCustomerDrag();
+    this.draggingVat.set(false);
+    this.currentPage.set(1);
+    this.customersReady.set(false);
+    this.loadingCustomers.set(true);
+    this.error.set('');
+    this.customersRequest = this.api.customers(this.appliedPeriod()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (value) => {
         this.customers.set(value);
-        this.currentPage.set(1);
-        this.error.set('');
+        this.loadingCustomers.set(false);
+        this.customersReady.set(true);
       },
-      error: (error: HttpErrorResponse) => this.error.set(this.resolveHttpError(error, 'Chargement du monitoring impossible')),
+      error: (error: HttpErrorResponse) => {
+        this.loadingCustomers.set(false);
+        this.error.set(this.resolveHttpError(error, 'Chargement du monitoring impossible'));
+      },
     });
+  }
+
+  private today(): string {
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${now.getFullYear()}-${month}-${day}`;
   }
 
   private resolveHttpError(error: HttpErrorResponse, fallback: string): string {

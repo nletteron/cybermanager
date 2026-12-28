@@ -16,6 +16,9 @@ public class SaleLineJpaEntity {
     public BigDecimal unitPrice;
     public BigDecimal totalPrice;
 
+    @Column(name = "purchase_vat_amount", precision = 38, scale = 2)
+    public BigDecimal vatAmount;
+
     @ManyToOne
     @JoinColumn(name = "sale_id")
     public SaleJpaEntity sale;

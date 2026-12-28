@@ -19,9 +19,9 @@ class ErrorCatalogPersistenceAdapterIntegrationTest extends AbstractCybermanager
 
     @Test
     void shouldSaveUpdateAndFindErrorByDomainCode() {
-        adapter.saveOrUpdate(error("CUSTOMER_NOT_FOUND", "CM-BUS-0008", "Customer not found"));
+        adapter.saveOrUpdate(error("CM-BUS-0008", "Customer not found"));
 
-        adapter.saveOrUpdate(error("CUSTOMER_NOT_FOUND", "CM-BUS-0108", "Customer cannot be found"));
+        adapter.saveOrUpdate(error("CM-BUS-0108", "Customer cannot be found"));
 
         var result = adapter.findActiveByDomainCode("CUSTOMER_NOT_FOUND");
         assertTrue(result.isPresent());
@@ -34,10 +34,10 @@ class ErrorCatalogPersistenceAdapterIntegrationTest extends AbstractCybermanager
         assertTrue(adapter.findActiveByDomainCode("MISSING").isEmpty());
     }
 
-    private ErrorCatalogJpaEntity error(String domainCode, String errorCode, String message) {
+    private ErrorCatalogJpaEntity error(String errorCode, String message) {
         ErrorCatalogJpaEntity entity = new ErrorCatalogJpaEntity();
         entity.setId(UUID.randomUUID());
-        entity.setDomainCode(domainCode);
+        entity.setDomainCode("CUSTOMER_NOT_FOUND");
         entity.setErrorCode(errorCode);
         entity.setType(ErrorCatalogTypeJpa.BUSINESS);
         entity.setMessage(message);

@@ -26,14 +26,15 @@ class ConfigureConnectionPricingUseCaseTest {
                 "admin@cybermanager.local",
                 Set.of("ADMIN"),
                 List.of(
-                        new PricingTierCommand(1, 0, new BigDecimal("2.50")),
-                        new PricingTierCommand(0, 30, new BigDecimal("1.50"))
+                        new PricingTierCommand(1, 0, new BigDecimal("2.50"), new BigDecimal("5.50")),
+                        new PricingTierCommand(0, 30, new BigDecimal("1.50"), new BigDecimal("20.00"))
                 )
         ));
 
         assertEquals(2, result.tiers().size());
         assertEquals(30, result.tiers().get(0).durationMinutes());
         assertEquals(new BigDecimal("1.50"), result.tiers().get(0).price());
+        assertEquals(new BigDecimal("20.00"), result.tiers().getFirst().vatRate());
         assertEquals(60, result.tiers().get(1).durationMinutes());
     }
 

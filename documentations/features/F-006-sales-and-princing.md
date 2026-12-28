@@ -48,9 +48,10 @@ La tarification du temps de connexion doit reposer sur une grille configurable d
 - une vente peut contenir un achat de temps de connexion
 - l'achat d'un abonnement ajoute son credit au credit deja disponible
 - le prix du temps de connexion est defini selon une grille tarifaire de plages de duree
-- chaque plage de duree est definie en heures, minutes et prix
+- Chaque plage de durée est définie en heures, minutes, prix et taux de TVA.
 - la meme grille est utilisee par les ventes de temps et par les sessions journalieres
 - une vente doit conserver les montants reellement appliques au moment du paiement
+- Les ventes enregistrent la TVA de chaque ligne, y compris si elles sont mises en dette. Le produit utilise le taux de sa catégorie, l'abonnement celui de son offre et le temps de connexion ceux des paliers appliqués. [Consultation et export de la TVA](F-027-vat-report.md)
 - une vente est rattachee a un client ou a un abonne
 - une vente possede une date et une heure
 - les abonnes doivent etre recherchables sans liste exhaustive
@@ -107,7 +108,7 @@ La tarification du temps de connexion doit reposer sur une grille configurable d
 - `POST /api/sales/products` attend `customerId`, une collection de lignes `{ productId, quantity }` et `createDebt`
 - `POST /api/sales/subscriptions` attend `customerId`, `subscriptionOfferId` et `createDebt`
 - `POST /api/sales/connection-time` attend `customerId`, `minutes` et `createDebt`
-- `GET /api/pricing/connection-time` retourne la grille active avec `hours`, `minutes`, `durationMinutes` et `price`
+- `GET /api/pricing/connection-time` retourne la grille active avec `hours`, `minutes`, `durationMinutes`, `price` et `vatRate`.
 - les erreurs metier retournent un payload stable avec `code`, `message`, `status` et `timestamp`
 
 ## Frontend

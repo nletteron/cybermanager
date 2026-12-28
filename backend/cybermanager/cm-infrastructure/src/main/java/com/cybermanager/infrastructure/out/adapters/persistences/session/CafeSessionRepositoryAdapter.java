@@ -37,6 +37,8 @@ public class CafeSessionRepositoryAdapter implements CafeSessionRepository {
         entity.consumedSeconds = session.consumedSeconds();
         entity.consumedMinutes = (session.consumedSeconds() + 59) / 60;
         entity.calculatedPrice = session.calculatedPrice().amount();
+        entity.connectionVatAmount = session.connectionVatAmount() == null ? null : session.connectionVatAmount().amount();
+        entity.paidAt = session.paidAt();
         return toDomain(repository.save(entity));
     }
 
@@ -85,7 +87,9 @@ public class CafeSessionRepositoryAdapter implements CafeSessionRepository {
                 Boolean.TRUE.equals(entity.paid),
                 pausedSeconds,
                 consumedSeconds,
-                new Money(entity.calculatedPrice == null ? java.math.BigDecimal.ZERO : entity.calculatedPrice)
+                new Money(entity.calculatedPrice == null ? java.math.BigDecimal.ZERO : entity.calculatedPrice),
+                entity.connectionVatAmount == null ? null : new Money(entity.connectionVatAmount),
+                entity.paidAt
         );
     }
 

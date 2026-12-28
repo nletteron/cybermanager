@@ -55,41 +55,41 @@ public class SubscriptionOfferController {
             @RequestParam(name = "term", required = false) String term,
             @RequestParam(name = "status", required = false) String status
     ) {
-        return ResponseEntity.ok(searchSubscriptionOffersUseCase.execute(new SearchSubscriptionOffersQuery(term, status)).stream().map(view -> new SubscriptionOfferResponse(view.offerId(), view.name(), view.price(), view.includedMinutes(), view.status())).toList());
+        return ResponseEntity.ok(searchSubscriptionOffersUseCase.execute(new SearchSubscriptionOffersQuery(term, status)).stream().map(view -> new SubscriptionOfferResponse(view.offerId(), view.name(), view.price(), view.includedMinutes(), view.status(), view.vatRate())).toList());
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<SubscriptionOfferResponse> get(@PathVariable("id") UUID id) {
         var view = getSubscriptionOfferDetailsUseCase.execute(new GetSubscriptionOfferDetailsQuery(id));
-        return ResponseEntity.ok(new SubscriptionOfferResponse(view.offerId(), view.name(), view.price(), view.includedMinutes(), view.status()));
+        return ResponseEntity.ok(new SubscriptionOfferResponse(view.offerId(), view.name(), view.price(), view.includedMinutes(), view.status(), view.vatRate()));
     }
 
     @PostMapping
     public ResponseEntity<SubscriptionOfferResponse> create(@RequestHeader("Authorization") String authorization, @RequestBody SubscriptionOfferRequest request) {
         var actor = ApiSupport.actor(authorization, tokenReader);
         var view = createSubscriptionOfferUseCase.execute(subscriptionOfferApiMapper.toCreateSubscriptionOfferCommand(actor.email(), actor.roles(), request));
-        return ResponseEntity.ok(new SubscriptionOfferResponse(view.offerId(), view.name(), view.price(), view.includedMinutes(), view.status()));
+        return ResponseEntity.ok(new SubscriptionOfferResponse(view.offerId(), view.name(), view.price(), view.includedMinutes(), view.status(), view.vatRate()));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<SubscriptionOfferResponse> update(@RequestHeader("Authorization") String authorization, @PathVariable("id") UUID id, @RequestBody SubscriptionOfferRequest request) {
         var actor = ApiSupport.actor(authorization, tokenReader);
         var view = updateSubscriptionOfferUseCase.execute(subscriptionOfferApiMapper.toUpdateSubscriptionOfferCommand(actor.email(), actor.roles(), id, request));
-        return ResponseEntity.ok(new SubscriptionOfferResponse(view.offerId(), view.name(), view.price(), view.includedMinutes(), view.status()));
+        return ResponseEntity.ok(new SubscriptionOfferResponse(view.offerId(), view.name(), view.price(), view.includedMinutes(), view.status(), view.vatRate()));
     }
 
     @PutMapping("/{id}/activate")
     public ResponseEntity<SubscriptionOfferResponse> activate(@RequestHeader("Authorization") String authorization, @PathVariable("id") UUID id) {
         var actor = ApiSupport.actor(authorization, tokenReader);
         var view = activateSubscriptionOfferUseCase.execute(subscriptionOfferApiMapper.toActivateSubscriptionOfferCommand(actor.email(), actor.roles(), id));
-        return ResponseEntity.ok(new SubscriptionOfferResponse(view.offerId(), view.name(), view.price(), view.includedMinutes(), view.status()));
+        return ResponseEntity.ok(new SubscriptionOfferResponse(view.offerId(), view.name(), view.price(), view.includedMinutes(), view.status(), view.vatRate()));
     }
 
     @PutMapping("/{id}/deactivate")
     public ResponseEntity<SubscriptionOfferResponse> deactivate(@RequestHeader("Authorization") String authorization, @PathVariable("id") UUID id) {
         var actor = ApiSupport.actor(authorization, tokenReader);
         var view = deactivateSubscriptionOfferUseCase.execute(subscriptionOfferApiMapper.toDeactivateSubscriptionOfferCommand(actor.email(), actor.roles(), id));
-        return ResponseEntity.ok(new SubscriptionOfferResponse(view.offerId(), view.name(), view.price(), view.includedMinutes(), view.status()));
+        return ResponseEntity.ok(new SubscriptionOfferResponse(view.offerId(), view.name(), view.price(), view.includedMinutes(), view.status(), view.vatRate()));
     }
 
     @DeleteMapping("/{id}")

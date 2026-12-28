@@ -1,6 +1,5 @@
 package com.cybermanager.infrastructure.out.providers.errors;
 
-import com.cybermanager.domain.exceptions.BusinessErrorCode;
 import com.cybermanager.domain.exceptions.BusinessErrorType;
 import com.cybermanager.domain.exceptions.DomainException;
 import com.cybermanager.infrastructure.abstracts.errors.ErrorDescriptor;
@@ -17,7 +16,7 @@ import java.util.regex.Pattern;
 @Component
 public class DatabaseDomainErrorMessageResolver implements ErrorMessageDomainResolver {
 
-    private static final Pattern TOKEN = Pattern.compile("\\{([a-zA-Z0-9_\\-.]+)\\}");
+    private static final Pattern TOKEN = Pattern.compile("\\{([a-zA-Z0-9_\\-.]+)}");
     private static final int DEFAULT_BAD_REQUEST_STATUS = 400;
     private static final int DEFAULT_FORBIDDEN_STATUS = 403;
     private static final int DEFAULT_NOT_FOUND_STATUS = 404;
@@ -39,27 +38,15 @@ public class DatabaseDomainErrorMessageResolver implements ErrorMessageDomainRes
         );
     }
 
-    @Override
-    public ErrorDescriptor resolve(BusinessErrorCode domainCode, Map<String, Object> parameters) {
-        return resolveByCode(domainCode.name(), parameters, domainCode.name(), DEFAULT_CONFLICT_STATUS);
-    }
-
     private ErrorDescriptor resolveByCode(
             String domainCode,
             Map<String, Object> parameters,
             String defaultMessage,
             int defaultHttpStatus
     ) {
-        ErrorDescriptor descriptor;
-        var entry = cache.findByDomainCode(domainCode);
-
-        if (entry.isPresent()) {
-            descriptor = toDescriptor(entry.get(), parameters);
-        } else {
-            descriptor = fallbackDescriptor(domainCode, parameters, defaultMessage, defaultHttpStatus);
-        }
-
-        return descriptor;
+        return cache.findByDomainCode(domainCode)
+                .map(entry -> toDescriptor(entry, parameters))
+                .orElseGet(() -> fallbackDescriptor(domainCode, parameters, defaultMessage, defaultHttpStatus));
     }
 
     private ErrorDescriptor toDescriptor(ErrorCatalogJpaEntity entry, Map<String, Object> parameters) {
@@ -94,13 +81,12 @@ public class DatabaseDomainErrorMessageResolver implements ErrorMessageDomainRes
     }
 
     private int toStatus(BusinessErrorType type) {
-        int status = switch (type) {
+        return switch (type) {
             case VALIDATION -> DEFAULT_BAD_REQUEST_STATUS;
             case FORBIDDEN -> DEFAULT_FORBIDDEN_STATUS;
             case NOT_FOUND -> DEFAULT_NOT_FOUND_STATUS;
             case CONFLICT -> DEFAULT_CONFLICT_STATUS;
         };
-        return status;
     }
 
     private String renderTemplate(String template, Map<String, Object> parameters) {

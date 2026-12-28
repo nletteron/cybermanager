@@ -29,7 +29,7 @@ class ProductJpaRepositoryIntegrationTest extends AbstractCybermanagerJpaTest {
         repository.save(product);
 
         assertTrue(repository.findById(product.id).isPresent());
-        assertEquals("Cafe", repository.findAll().get(0).name);
+        assertEquals("Cafe", repository.findAll().getFirst().name);
     }
 
     @Test

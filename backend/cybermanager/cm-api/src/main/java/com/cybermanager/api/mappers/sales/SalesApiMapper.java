@@ -52,7 +52,7 @@ public class SalesApiMapper {
                 actorEmail,
                 actorRoles,
                 request.tiers().stream()
-                        .map(tier -> new PricingTierCommand(tier.hours(), tier.minutes(), tier.price()))
+                        .map(tier -> new PricingTierCommand(tier.hours(), tier.minutes(), tier.price(), tier.vatRate()))
                         .toList()
         );
     }

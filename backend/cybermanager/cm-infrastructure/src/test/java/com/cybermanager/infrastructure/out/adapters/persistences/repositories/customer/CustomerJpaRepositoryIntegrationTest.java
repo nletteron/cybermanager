@@ -20,7 +20,7 @@ class CustomerJpaRepositoryIntegrationTest extends AbstractCybermanagerJpaTest {
         repository.save(customer("Bob", "WALK_IN"));
         repository.save(customer("Alice", "SUBSCRIBER"));
 
-        assertEquals("Alice", repository.findAllByOrderByNameAsc().get(0).name);
+        assertEquals("Alice", repository.findAllByOrderByNameAsc().getFirst().name);
         assertEquals(1, repository.findByNameContainingIgnoreCaseOrderByNameAsc("ali").size());
         assertEquals(1, repository.findByTypeOrderByNameAsc("SUBSCRIBER").size());
         assertEquals(1, repository.findByTypeAndNameContainingIgnoreCaseOrderByNameAsc("SUBSCRIBER", "ali").size());

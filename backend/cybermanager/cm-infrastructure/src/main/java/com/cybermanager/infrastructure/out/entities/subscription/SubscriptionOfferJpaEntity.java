@@ -1,5 +1,6 @@
 package com.cybermanager.infrastructure.out.entities.subscription;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -17,6 +18,8 @@ public class SubscriptionOfferJpaEntity {
     public BigDecimal price;
     public int includedMinutes;
     public String status;
+    @Column(precision = 5, scale = 2)
+    public BigDecimal vatRate;
 
 }
 

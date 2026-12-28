@@ -52,6 +52,7 @@ Associer chaque code d'erreur du domaine a une entree de catalogue persistable e
 
 ### API
 - ApiExceptionHandler
+- Les paramètres REST de type invalide, comme une date ou une valeur d'enum mal formée, suivent la réponse HTTP 400 sous le contrat d'erreur partagé.
 
 ## Configuration
 

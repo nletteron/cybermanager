@@ -23,7 +23,7 @@ La recuperation du commit sur un autre poste produisait donc un arbre incomplet,
 
 ## Correctif applique
 
-- reintroduction de la logique de glisser-deposer dans [monitoring-page.component.ts](/D:/DATA/cybermanager/frontend/src/app/features/monitoring/pages/monitoring-page.component.ts)
+- reintroduction de la logique de glisser-deposer dans [monitoring-page.component.ts](../../frontend/src/app/features/monitoring/pages/monitoring-page.component.ts)
 - remise a l'index Git des fichiers frontend et backend oublies mais deja references par le code
 - verification compile / tests apres reconstitution de l'arbre attendu
 

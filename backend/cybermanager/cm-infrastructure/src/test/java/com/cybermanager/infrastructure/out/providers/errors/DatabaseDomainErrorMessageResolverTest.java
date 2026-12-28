@@ -21,7 +21,7 @@ class DatabaseDomainErrorMessageResolverTest {
     @Test
     void shouldResolveDomainErrorFromCatalogAndRenderParameters() {
         ErrorCatalogCache cache = mock(ErrorCatalogCache.class);
-        when(cache.findByDomainCode("CUSTOMER_NOT_FOUND")).thenReturn(Optional.of(error("Customer {id} not found")));
+        when(cache.findByDomainCode("CUSTOMER_NOT_FOUND")).thenReturn(Optional.of(error()));
         DatabaseDomainErrorMessageResolver resolver = new DatabaseDomainErrorMessageResolver(cache);
 
         var result = resolver.resolve(new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.CUSTOMER_NOT_FOUND, "fallback", Map.of("id", "42")));
@@ -45,13 +45,13 @@ class DatabaseDomainErrorMessageResolverTest {
         assertEquals(404, result.httpStatus());
     }
 
-    private ErrorCatalogJpaEntity error(String message) {
+    private ErrorCatalogJpaEntity error() {
         ErrorCatalogJpaEntity entity = new ErrorCatalogJpaEntity();
         entity.setId(UUID.randomUUID());
         entity.setDomainCode("CUSTOMER_NOT_FOUND");
         entity.setErrorCode("CM-BUS-0008");
         entity.setType(ErrorCatalogTypeJpa.BUSINESS);
-        entity.setMessage(message);
+        entity.setMessage("Customer {id} not found");
         entity.setHttpStatus(404);
         entity.setBoundedContext("customer");
         entity.setActive(true);

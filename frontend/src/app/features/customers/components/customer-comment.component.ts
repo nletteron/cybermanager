@@ -1,25 +1,26 @@
 import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import { CustomersApiService } from '../services/customers-api.service';
 
 @Component({
   selector: 'app-customer-comment',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ResultMessageDirective],
   template: `
     <div [formGroup]="form" class="stack">
       <label class="field">
         <span>Commentaire client</span>
         <textarea formControlName="comment" rows="1" maxlength="2000" (blur)="save()" [readOnly]="loading() || saving()" placeholder="Ajouter un commentaire"></textarea>
       </label>
-      @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
-      }
+      <ng-container [appResultMessage]="error()" />
+      <ng-container [appResultMessage]="notice()" resultKind="success" />
       @if (loadFailed()) {
         <button type="button" class="secondary" (click)="retry.update(increment)">Réessayer</button>
       }
-      @if (loading() || saving() || notice()) {
-        <span class="meta" role="status">{{ loading() ? 'Chargement…' : saving() ? 'Enregistrement…' : notice() }}</span>
+      @if (loading() || saving()) {
+        <span class="meta" role="status">{{ loading() ? 'Chargement…' : 'Enregistrement…' }}</span>
       }
     </div>
   `,

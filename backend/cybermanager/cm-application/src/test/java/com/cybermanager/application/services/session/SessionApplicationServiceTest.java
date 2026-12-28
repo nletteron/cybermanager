@@ -1,7 +1,5 @@
 package com.cybermanager.application.services.session;
 
-import com.cybermanager.application.services.sales.InvoiceNumberGenerator;
-import com.cybermanager.application.services.sales.InvoicePdfRenderer;
 import com.cybermanager.application.services.shared.BusinessException;
 import com.cybermanager.domain.businessobjects.customer.Customer;
 import com.cybermanager.domain.businessobjects.customer.DebtRecord;
@@ -13,7 +11,6 @@ import com.cybermanager.domain.commands.session.*;
 import com.cybermanager.domain.ports.customer.CustomerRepository;
 import com.cybermanager.domain.ports.customer.DebtRepository;
 import com.cybermanager.domain.ports.sales.ConnectionPricingRepository;
-import com.cybermanager.domain.ports.sales.InvoiceRepository;
 import com.cybermanager.domain.ports.sales.SaleRepository;
 import com.cybermanager.domain.ports.session.CafeSessionRepository;
 import com.cybermanager.domain.ports.subscription.SubscriptionOfferRepository;
@@ -34,10 +31,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class SessionApplicationServiceTest {
@@ -120,7 +114,6 @@ class SessionApplicationServiceTest {
 
     }
 
-
     @Test
     void shouldRejectSecondCurrentSessionForSameCustomer() {
         CafeSessionRepository sessionRepository = mock(CafeSessionRepository.class);
@@ -180,7 +173,6 @@ class SessionApplicationServiceTest {
         when(sessionRepository.findAll()).thenReturn(List.of(stoppedUnpaidSession));
 
         assertThrows(BusinessException.class, () -> service.execute(new StartSessionCommand(customerUuid, null)));
-
 
     }
 
@@ -363,7 +355,6 @@ class SessionApplicationServiceTest {
         when(debtRepository.findByCustomerId(any(CustomerId.class))).thenReturn(List.of());
 
         var result = service.execute(new PaySessionCommand(sessionId.value(), new java.math.BigDecimal("8.00"), List.of(), false));
-
 
         assertEquals(new java.math.BigDecimal("7.50"), result.calculatedPrice());
         assertEquals(new java.math.BigDecimal("7.50"), result.totalPaidAmount());
@@ -799,7 +790,6 @@ class SessionApplicationServiceTest {
                 now.minusDays(1)
         );
 
-
         when(sessionRepository.findAll()).thenReturn(List.of(session));
         when(customerRepository.findById(new CustomerId(customerUuid))).thenReturn(Optional.of(customer));
         when(pricingRepository.getCurrentRule()).thenReturn(new ConnectionPricingRule(List.of(
@@ -847,7 +837,7 @@ class SessionApplicationServiceTest {
         when(saleRepository.findByCustomerId(any(CustomerId.class))).thenReturn(List.of());
 
         var paused = service.execute(new PauseSessionCommand(sessionId.value()));
-        assertEquals(true, paused.paused());
+        assertTrue(paused.paused());
 
         var pausedSession = new CafeSession(
                 sessionId,
@@ -865,7 +855,7 @@ class SessionApplicationServiceTest {
         when(sessionRepository.findById(sessionId)).thenReturn(Optional.of(pausedSession));
 
         var resumed = service.execute(new ResumeSessionCommand(sessionId.value()));
-        assertEquals(false, resumed.paused());
+        assertFalse(resumed.paused());
 
     }
 
@@ -883,10 +873,7 @@ class SessionApplicationServiceTest {
                 pricingRepository,
                 debtRepository,
                 saleRepository,
-                subscriptionOfferRepository,
-                mock(InvoiceRepository.class),
-                mock(InvoicePdfRenderer.class),
-                mock(InvoiceNumberGenerator.class)
+                subscriptionOfferRepository
         );
 
     }

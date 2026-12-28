@@ -28,7 +28,7 @@ class ConnectionPricingJpaRepositoryIntegrationTest extends AbstractCybermanager
         var result = repository.findAllByGridIdOrderByDurationMinutesAsc(grid.id);
 
         assertEquals(2, result.size());
-        assertEquals(30, result.get(0).durationMinutes);
+        assertEquals(30, result.getFirst().durationMinutes);
     }
 
     @Test

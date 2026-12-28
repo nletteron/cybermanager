@@ -37,6 +37,7 @@ export const routes: Routes = [
       },
       { path: 'monitoring', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: 'reporting', loadComponent: () => import('./features/reporting/pages/reporting-page.component').then((module) => module.ReportingPageComponent) },
+      { path: 'vat', loadComponent: () => import('./features/vat/pages/vat-page.component').then((module) => module.VatPageComponent) },
     ],
   },
   { path: '**', redirectTo: '' },

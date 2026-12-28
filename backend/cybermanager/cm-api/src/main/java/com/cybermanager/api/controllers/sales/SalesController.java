@@ -109,7 +109,7 @@ public class SalesController {
 
     private PricingResponse toPricingResponse(com.cybermanager.application.views.sales.ConnectionPricingView view) {
         return new PricingResponse(view.tiers().stream()
-                .map(tier -> new PricingTierResponse(tier.id(), tier.hours(), tier.minutes(), tier.durationMinutes(), tier.price(), tier.createdAt(), tier.updatedAt()))
+                .map(tier -> new PricingTierResponse(tier.id(), tier.hours(), tier.minutes(), tier.durationMinutes(), tier.price(), tier.createdAt(), tier.updatedAt(), tier.vatRate()))
                 .toList());
     }
 

@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 public class SessionDisplayPreferenceJpaEntity {
 
     @Id
-    @Column(name = "user_email", nullable = false, length = 255)
+    @Column(name = "user_email", nullable = false)
     public String userEmail;
     @Column(nullable = false)
     public boolean groupEntries;

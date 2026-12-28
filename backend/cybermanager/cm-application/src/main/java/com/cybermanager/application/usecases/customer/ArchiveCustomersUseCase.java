@@ -1,7 +1,7 @@
 package com.cybermanager.application.usecases.customer;
 
 import com.cybermanager.application.services.shared.BusinessException;
-import com.cybermanager.application.views.customer.*;
+import com.cybermanager.application.views.customer.CustomerArchiveResultView;
 import com.cybermanager.domain.businessobjects.customer.Customer;
 import com.cybermanager.domain.businessobjects.customer.DebtRecord;
 import com.cybermanager.domain.businessobjects.customer.GeneratedArchiveFile;
@@ -14,18 +14,9 @@ import com.cybermanager.domain.ports.customer.DebtRepository;
 import com.cybermanager.domain.ports.customer.GeneratedArchiveFileRepository;
 import com.cybermanager.domain.ports.sales.SaleRepository;
 import com.cybermanager.domain.ports.session.CafeSessionRepository;
-import com.cybermanager.domain.ports.subscription.SubscriptionOfferRepository;
 import com.cybermanager.domain.valueobjects.customer.CustomerId;
 import com.cybermanager.domain.valueobjects.customer.CustomerType;
 import com.cybermanager.domain.valueobjects.customer.DebtStatus;
-import com.cybermanager.domain.valueobjects.sales.SaleLine;
-import com.cybermanager.domain.valueobjects.sales.SaleType;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
-import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -52,10 +43,8 @@ public class ArchiveCustomersUseCase {
     private static final DateTimeFormatter CSV_DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String ARCHIVE_MEDIA_TYPE_CSV = "text/csv";
     private static final String ARCHIVE_MEDIA_TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    private static final String DEBT_REPORT_MEDIA_TYPE_PDF = "application/pdf";
 
     private final CustomerRepository customerRepository;
-    private final SubscriptionOfferRepository subscriptionOfferRepository;
     private final SaleRepository saleRepository;
     private final DebtRepository debtRepository;
     private final GeneratedArchiveFileRepository generatedArchiveFileRepository;
@@ -63,20 +52,17 @@ public class ArchiveCustomersUseCase {
 
     public ArchiveCustomersUseCase(
             CustomerRepository customerRepository,
-            SubscriptionOfferRepository subscriptionOfferRepository,
             SaleRepository saleRepository,
             DebtRepository debtRepository,
             GeneratedArchiveFileRepository generatedArchiveFileRepository,
             CafeSessionRepository sessionRepository
     ) {
         this.customerRepository = customerRepository;
-        this.subscriptionOfferRepository = subscriptionOfferRepository;
         this.saleRepository = saleRepository;
         this.debtRepository = debtRepository;
         this.generatedArchiveFileRepository = generatedArchiveFileRepository;
         this.sessionRepository = sessionRepository;
     }
-
 
     public CustomerArchiveResultView execute(ArchiveCustomersCommand command) {
         var candidates = archiveCandidates(command.startDate(), command.endDate(), command.type());
@@ -97,103 +83,6 @@ public class ArchiveCustomersUseCase {
         generatedArchiveFileRepository.save(GeneratedArchiveFile.create(result.fileName(), archiveDocument.mediaType(), command.actorEmail(), LocalDateTime.now()));
         return result;
     }
-
-
-    private CustomerView toView(Customer customer) {
-        var totalDebt = debtRepository.findByCustomerId(customer.id()).stream()
-                .filter(debt -> debt.status() == DebtStatus.OPEN)
-                .map(DebtRecord::amount)
-                .reduce(com.cybermanager.domain.valueobjects.shared.Money.of("0"), com.cybermanager.domain.valueobjects.shared.Money::add);
-        return new CustomerView(customer.id().value(), customer.name(), customer.type().name(), customer.status().name(), customer.remainingMinutes(), totalDebt.amount());
-    }
-
-
-    private CustomerSaleView toSaleView(Sale sale) {
-        String debtLabel = debtLabelForSale(sale);
-        String label = sale.lines().isEmpty() ? sale.type().name() : sale.lines().stream().map(SaleLine::label).reduce((first, second) -> first + ", " + second).orElse(sale.type().name());
-        boolean openDebt = debtRepository.findByCustomerId(sale.customerId()).stream()
-                .anyMatch(debt -> debt.status() == DebtStatus.OPEN
-                        && debt.label().equals(debtLabel)
-                        && debt.amount().amount().compareTo(sale.totalAmount().amount()) == 0);
-        return new CustomerSaleView(sale.id().value(), sale.sessionId(), sale.type().name(), label, debtLabel, sale.soldAt(), sale.totalAmount().amount(), openDebt);
-    }
-
-
-    private String debtLabelForSale(Sale sale) {
-        return switch (sale.type()) {
-            case PRODUCTS -> sale.lines().stream()
-                    .map(line -> line.quantity() + " x " + line.label())
-                    .reduce((left, right) -> left + ", " + right)
-                    .map(label -> label + " du " + com.cybermanager.application.services.shared.DateTimeLabelFormatter.format(sale.soldAt()))
-                    .orElse("Vente produits du " + com.cybermanager.application.services.shared.DateTimeLabelFormatter.format(sale.soldAt()));
-            case SUBSCRIPTION -> "Vente abonnement du " + com.cybermanager.application.services.shared.DateTimeLabelFormatter.format(sale.soldAt());
-            case CONNECTION_TIME -> "Vente temps du " + com.cybermanager.application.services.shared.DateTimeLabelFormatter.format(sale.soldAt());
-        };
-    }
-
-
-    private SaleType saleTypeForDebtLabel(String debtLabel) {
-        SaleType result;
-
-        if (debtLabel.startsWith("Vente abonnement du ")) {
-            result = SaleType.SUBSCRIPTION;
-        } else if (debtLabel.startsWith("Vente temps du ") || debtLabel.startsWith("Session du ")) {
-            result = SaleType.CONNECTION_TIME;
-        } else {
-            result = SaleType.PRODUCTS;
-        }
-
-        return result;
-    }
-
-
-    private List<SaleLine> saleLinesForDebt(DebtRecord debt) {
-        List<SaleLine> result;
-
-        if (debt.label().startsWith("Vente abonnement du ")) {
-            result = List.of(new SaleLine("Abonnement", 1, debt.amount(), debt.amount()));
-        } else if (debt.label().startsWith("Vente temps du ") || debt.label().startsWith("Session du ")) {
-            result = List.of(new SaleLine("Temps de connexion", 1, debt.amount(), debt.amount()));
-        } else {
-            String label = debt.label();
-            int dateIndex = label.lastIndexOf(" du ");
-            String productLabel = dateIndex > 0 ? label.substring(0, dateIndex) : label;
-            result = List.of(new SaleLine(productLabel, 1, debt.amount(), debt.amount()));
-        }
-
-        return result;
-    }
-
-
-    private CustomerDebtSummaryView toDebtSummaryView(Map.Entry<CustomerId, List<DebtRecord>> entry) {
-        Customer customer = customerRepository.findById(entry.getKey())
-                .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.CUSTOMER_NOT_FOUND, "Customer not found"));
-        var total = entry.getValue().stream()
-                .map(DebtRecord::amount)
-                .reduce(com.cybermanager.domain.valueobjects.shared.Money.of("0"), com.cybermanager.domain.valueobjects.shared.Money::add);
-
-        return new CustomerDebtSummaryView(
-                customer.id().value(),
-                customer.name(),
-                customer.type().name(),
-                total.amount(),
-                entry.getValue().stream().map(this::toDebtView).toList()
-        );
-    }
-
-
-    private CustomerDebtView toDebtView(DebtRecord debtRecord) {
-        return new CustomerDebtView(
-                debtRecord.id().value(),
-                debtRecord.label(),
-                debtRecord.comment(),
-                debtRecord.amount().amount(),
-                debtRecord.status().name(),
-                debtRecord.createdAt(),
-                debtRecord.settledAt()
-        );
-    }
-
 
     private List<ArchiveCustomerCandidate> archiveCandidates(LocalDate startDate, LocalDate endDate, String type) {
         validateArchivePeriod(startDate, endDate);
@@ -225,7 +114,6 @@ public class ArchiveCustomersUseCase {
         return result;
     }
 
-
     private ArchiveCustomerCandidate buildArchiveCandidate(
             Customer customer,
             List<Sale> sales,
@@ -234,11 +122,11 @@ public class ArchiveCustomersUseCase {
             LocalDateTime start,
             LocalDateTime endExclusive
     ) {
-        boolean hasActiveSession = sessions.stream().anyMatch(session -> session.endedAt() == null && !session.paid());
+        boolean hasUnclosedSession = sessions.stream().anyMatch(session -> session.endedAt() == null || !session.paid());
         boolean hasOpenDebt = debts.stream().anyMatch(debt -> debt.status() == DebtStatus.OPEN);
         ArchiveCustomerCandidate result = null;
 
-        if (!hasActiveSession && customer.type() == CustomerType.WALK_IN && !hasOpenDebt && customer.remainingMinutes() <= 0) {
+        if (!hasUnclosedSession && customer.type() == CustomerType.WALK_IN && !hasOpenDebt && customer.remainingMinutes() <= 0) {
             LocalDateTime latestActivityAt = latestActivityAt(sales, debts, sessions);
 
             if (latestActivityAt != null && !latestActivityAt.isBefore(start) && latestActivityAt.isBefore(endExclusive)) {
@@ -255,37 +143,6 @@ public class ArchiveCustomersUseCase {
         return result;
     }
 
-
-    private List<DebtReportEntry> debtReportEntries() {
-        Map<CustomerId, List<DebtRecord>> openDebtsByCustomer = debtRepository.findOpenDebts().stream()
-                .collect(Collectors.groupingBy(DebtRecord::customerId));
-        List<DebtReportEntry> result;
-
-        if (openDebtsByCustomer.isEmpty()) {
-            result = List.of();
-        } else {
-            result = openDebtsByCustomer.entrySet().stream()
-                    .map(this::toDebtReportEntry)
-                    .filter(Objects::nonNull)
-                    .sorted(Comparator.comparing(entry -> entry.customer().name()))
-                    .toList();
-        }
-
-        return result;
-    }
-
-
-    private DebtReportEntry toDebtReportEntry(Map.Entry<CustomerId, List<DebtRecord>> entry) {
-        return customerRepository.findById(entry.getKey())
-                .map(customer -> new DebtReportEntry(
-                        customer,
-                        entry.getValue().stream().sorted(Comparator.comparing(DebtRecord::createdAt)).toList(),
-                        entry.getValue().stream().map(debt -> debt.amount().amount()).reduce(BigDecimal.ZERO, BigDecimal::add)
-                ))
-                .orElse(null);
-    }
-
-
     private LocalDateTime latestActivityAt(
             List<Sale> sales,
             List<DebtRecord> debts,
@@ -301,7 +158,6 @@ public class ArchiveCustomersUseCase {
                 .max(LocalDateTime::compareTo)
                 .orElse(null);
     }
-
 
     private byte[] buildArchiveCsv(LocalDate startDate, LocalDate endDate, List<ArchiveCustomerCandidate> candidates) {
         StringBuilder csv = new StringBuilder();
@@ -353,7 +209,6 @@ public class ArchiveCustomersUseCase {
         return csv.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-
     private ArchiveDocument buildArchiveDocument(LocalDate startDate, LocalDate endDate, String type, String format, List<ArchiveCustomerCandidate> candidates) {
         String normalizedFormat = format == null || format.isBlank() ? "csv" : format.toLowerCase();
         ArchiveDocument result;
@@ -374,7 +229,6 @@ public class ArchiveCustomersUseCase {
 
         return result;
     }
-
 
     private byte[] buildArchiveXlsx(LocalDate startDate, LocalDate endDate, List<ArchiveCustomerCandidate> candidates) {
         try (XSSFWorkbook workbook = new XSSFWorkbook(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
@@ -426,66 +280,9 @@ public class ArchiveCustomersUseCase {
         }
     }
 
-
-    private byte[] buildDebtReportPdf(List<DebtReportEntry> entries) {
-        try (PDDocument document = new PDDocument(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-            PDType1Font boldFont = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
-            PDPage page = new PDPage(PDRectangle.A4);
-            document.addPage(page);
-            PDPageContentStream stream = new PDPageContentStream(document, page);
-            float y = 800;
-            stream.beginText();
-            stream.setFont(boldFont, 14);
-            stream.newLineAtOffset(50, y);
-            stream.showText("Rapport complet des dettes ouvertes");
-            stream.endText();
-            y -= 28;
-
-            for (DebtReportEntry entry : entries) {
-                if (y < 120) {
-                    stream.close();
-                    page = new PDPage(PDRectangle.A4);
-                    document.addPage(page);
-                    stream = new PDPageContentStream(document, page);
-                    y = 800;
-                }
-                stream.beginText();
-                stream.setFont(boldFont, 11);
-                stream.newLineAtOffset(50, y);
-                stream.showText(entry.customer().name() + " - " + entry.customer().type().name() + " - Total " + entry.total().toPlainString() + " EUR");
-                stream.endText();
-                y -= 18;
-                for (DebtRecord debt : entry.debts()) {
-                    if (y < 80) {
-                        stream.close();
-                        page = new PDPage(PDRectangle.A4);
-                        document.addPage(page);
-                        stream = new PDPageContentStream(document, page);
-                        y = 800;
-                    }
-                    stream.beginText();
-                    stream.setFont(font, 9);
-                    stream.newLineAtOffset(60, y);
-                    stream.showText(csvValue(debt.createdAt()) + " | " + debt.label() + " | " + debt.amount().amount().toPlainString() + " EUR");
-                    stream.endText();
-                    y -= 14;
-                }
-                y -= 10;
-            }
-            stream.close();
-            document.save(output);
-            return output.toByteArray();
-        } catch (Exception exception) {
-            throw new BusinessException(BusinessErrorType.CONFLICT, BusinessErrorCode.DEBT_REPORT_EXPORT_FAILED, "Debt report export failed");
-        }
-    }
-
-
     private String archiveFileName(LocalDate startDate, LocalDate endDate, String type, String extension) {
         return "customers-archive-" + normalizedArchiveType(type) + "-" + startDate + "-to-" + endDate + "." + extension;
     }
-
 
     private void validateArchivePeriod(LocalDate startDate, LocalDate endDate) {
         if (startDate == null || endDate == null) {
@@ -496,11 +293,9 @@ public class ArchiveCustomersUseCase {
         }
     }
 
-
     private String csv(Object value) {
         return "\"" + csvValue(value).replace("\"", "\"\"") + "\"";
     }
-
 
     private String csvValue(Object value) {
         String result;
@@ -516,7 +311,6 @@ public class ArchiveCustomersUseCase {
         return result;
     }
 
-
     private CustomerType requestedArchiveCustomerType(String type) {
         CustomerType result;
 
@@ -531,7 +325,6 @@ public class ArchiveCustomersUseCase {
 
         return result;
     }
-
 
     private String normalizedArchiveType(String type) {
         return type == null || type.isBlank() ? "walk_in" : type.toLowerCase();

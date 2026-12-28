@@ -69,20 +69,8 @@ input:disabled {
   cursor: default;
 }
 
-.muted,
-.error,
-.success {
+.muted {
   margin: 0;
-}
-
-.error {
-  color: #b91c1c;
-  font-weight: 700;
-}
-
-.success {
-  color: #166534;
-  font-weight: 700;
 }
 
 @media (max-width: 900px) {

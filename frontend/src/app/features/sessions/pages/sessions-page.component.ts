@@ -3,8 +3,9 @@ import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { catchError, debounceTime, distinctUntilChanged, forkJoin, interval, map, of, switchMap, timer } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, finalize, forkJoin, interval, map, of, switchMap, timer } from 'rxjs';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import type { Customer, CustomerDetails, CustomerPurchase } from '../../customers/models/customer.models';
 import { CustomersApiService } from '../../customers/services/customers-api.service';
 import type { Product } from '../../products/models/product.models';
@@ -27,7 +28,7 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
 
 @Component({
   selector: 'app-sessions-page',
-  imports: [CommonModule, ReactiveFormsModule, SessionStateFilterComponent, CustomerCommentComponent],
+  imports: [CommonModule, ReactiveFormsModule, SessionStateFilterComponent, CustomerCommentComponent, ResultMessageDirective],
   template: `
     <section class="page">
       <header class="hero">
@@ -40,18 +41,18 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
         </div>
       </header>
 
-      <p class="error" *ngIf="error()">{{ error() }}</p>
-      <p class="notice" *ngIf="notice()">{{ notice() }}</p>
+      <ng-container [appResultMessage]="error()" />
+      <ng-container [appResultMessage]="notice()" resultKind="success" />
 
-      <div class="grid">
-        <article class="panel panel-left stack">
+      <div class="session-layout">
+        <div class="panel session-controls">
           <form [formGroup]="clientForm" (ngSubmit)="startClientSession()" class="stack client-search-form">
             <label class="field">
               <span>Client</span>
               <input formControlName="customerName" placeholder="Rechercher ou saisir un nom" autocomplete="off" aria-controls="session-customer-results" />
             </label>
             <p class="meta" role="status" *ngIf="searchingCustomers()">Recherche…</p>
-            <p class="error" role="alert" *ngIf="customerSearchError()">{{ customerSearchError() }}</p>
+            <ng-container [appResultMessage]="customerSearchError()" />
             <div id="session-customer-results" class="customer-results" *ngIf="customerResults().length">
               <button type="button" class="customer-option" *ngFor="let customer of customerResults()" (click)="selectCustomer(customer)" [disabled]="customer.status !== 'ACTIVE' || hasCurrentSession(customer.customerId)">
                 <span class="customer-name" [title]="customer.name">{{ customer.name }}</span>
@@ -65,23 +66,13 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
             <button type="submit" [disabled]="searchingCustomers() || startingSession() || !!customerSearchError()">{{ startingSession() ? 'Démarrage…' : 'Démarrer la session' }}</button>
           </form>
 
-        </article>
-
-        <article class="panel panel-right stack">
-          <section class="stack current-section">
-            <div class="section-head">
-              <div class="section-title-group">
-                <h3>Sessions en cours</h3>
-                <button type="button" class="ghost filter-toggle" (click)="showCurrentFilters.set(!showCurrentFilters())" [attr.aria-expanded]="showCurrentFilters()">
-                  <span class="filter-icon" aria-hidden="true"></span>
-                  <span>Filtres</span>
-                </button>
-              </div>
-              <div class="section-tools">
-                <p class="meta">{{ filteredCurrent().length }} resultat(s)</p>
-              </div>
-            </div>
-            <div class="filters-grid collapsible" [class.is-collapsed]="!showCurrentFilters()" [attr.inert]="showCurrentFilters() ? null : ''">
+          <div class="session-filters">
+            <button type="button" class="ghost filter-toggle" (click)="showCurrentFilters.set(!showCurrentFilters())"
+              [attr.aria-expanded]="showCurrentFilters()" aria-controls="current-session-filters">
+              <span class="filter-icon" aria-hidden="true"></span>
+              <span>Filtres</span>
+            </button>
+            <div id="current-session-filters" class="filters-grid collapsible" [class.is-collapsed]="!showCurrentFilters()" [attr.inert]="showCurrentFilters() ? null : ''">
               <label class="field">
                 <span>Recherche par nom</span>
                 <input [formControl]="currentFilters.controls.term" placeholder="Nom du client" />
@@ -92,8 +83,34 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
               </label>
               <app-session-state-filter [value]="currentState()" (valueChange)="currentState.set($event)" />
             </div>
+          </div>
+        </div>
+
+        <article class="panel session-list">
+          <section class="stack current-section">
+            <div class="section-head">
+              <h3>Sessions en cours</h3>
+              <div class="section-tools">
+                <p class="meta">{{ filteredCurrent().length }} resultat(s)</p>
+              </div>
+            </div>
             <div class="table-shell fixed-shell">
               <table class="table">
+                <colgroup>
+                  <col style="width: 2.5rem" />
+                  <col style="width: 12rem" />
+                  <col style="width: 5.25rem" />
+                  <col style="width: 5.5rem" />
+                  <col style="width: 6rem" />
+                  <col style="width: 7.75rem" />
+                  <col style="width: 5.75rem" />
+                  <col style="width: 9.25rem" />
+                  <col style="width: 6.5rem" />
+                  <col style="width: 5.25rem" />
+                  <col style="width: 4.75rem" />
+                  <col style="width: 5.5rem" />
+                  <col style="width: 2.25rem" />
+                </colgroup>
                 <thead>
                   <tr>
                     <th class="center-cell indicator-head" scope="col"></th>
@@ -114,7 +131,7 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
                   </tr>
                 </thead>
                 <tbody>
-                  <ng-container *ngFor="let item of filteredCurrent()">
+                  <ng-container *ngFor="let item of filteredCurrent(); trackBy: trackSession">
                     <tr class="session-row" tabindex="0" (click)="onSessionRowInteraction(item, $event)" (keydown.enter)="onSessionRowInteraction(item, $event)" (keydown.space)="onSessionRowInteraction(item, $event)" [attr.aria-expanded]="expandedSessionIds().has(item.sessionId)" [attr.aria-controls]="'session-detail-' + item.sessionId" [class.active-row]="sessionState(item) === 'En cours'" [class.paused-row]="sessionState(item) === 'Pause'" [class.awaiting-payment-row]="sessionState(item) === 'A payer'" [class.paid-row]="sessionState(item) === 'Terminee'">
                       <td class="center-cell indicator-cell">
                         <span *ngIf="hasOpenDebt(item); else standardUserIndicator" class="session-indicator debt-session-indicator" title="Client avec dette ouverte" aria-label="Client avec dette ouverte">D</span>
@@ -125,7 +142,7 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
                         </ng-template>
                       </td>
                       <td class="client-cell">
-                        <button type="button" class="link-button client-link" (click)="openCustomerModal(item.customerId)">
+                        <button type="button" class="link-button client-link" [title]="item.customerName" (click)="openCustomerModal(item.customerId)">
                           {{ item.customerName }}
                         </button>
                       </td>
@@ -138,9 +155,9 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
                       <td class="center-cell" [class.pending-amount]="isAwaitingPayment(item)">{{ item.totalAmountDue | number:'1.2-2' }} EUR</td>
                       <td class="center-cell">{{ formatElapsed(item) }}</td>
                       <td class="center-cell">{{ item.startedAt | date:'dd/MM/yyyy HH:mm' }}</td>
-                      <td class="action-cell"><button type="button" class="ghost" *ngIf="canPauseOrResume(item)" (click)="togglePause(item)">{{ item.paused ? 'Reprendre' : 'Pause' }}</button></td>
-                      <td class="action-cell"><button type="button" *ngIf="canStop(item)" (click)="stopSession(item)">Arreter</button></td>
-                      <td class="action-cell"><button type="button" *ngIf="canPay(item)" (click)="openPaymentDialog(item)">Payer</button></td>
+                      <td class="action-cell"><button type="button" class="ghost session-action" *ngIf="canPauseOrResume(item)" (click)="togglePause(item)">{{ item.paused ? 'Reprendre' : 'Pause' }}</button></td>
+                      <td class="action-cell"><button type="button" class="session-action" *ngIf="canStop(item)" (click)="stopSession(item)">Arreter</button></td>
+                      <td class="action-cell"><button type="button" class="session-action" *ngIf="canPay(item)" (click)="openPaymentDialog(item)">Payer</button></td>
                       <td class="action-cell">
                         <div class="session-sale-actions">
                           <button type="button" class="secondary sale-action" (click)="openProductSaleModal(item)" aria-label="Vendre un produit" title="Vendre un produit">
@@ -157,7 +174,7 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
                           </button>
                         </div>
                       </td>
-                      <td class="action-cell detail-toggle-cell"><button type="button" class="detail-toggle" (click)="toggleDetails(item)" [attr.aria-expanded]="expandedSessionIds().has(item.sessionId)" [attr.aria-controls]="'session-detail-' + item.sessionId" [attr.aria-label]="(expandedSessionIds().has(item.sessionId) ? 'Replier le détail de ' : 'Déplier le détail de ') + item.customerName">{{ expandedSessionIds().has(item.sessionId) ? '−' : '+' }}</button></td>
+                      <td class="action-cell"><button type="button" class="detail-toggle" (click)="toggleDetails(item)" [attr.aria-expanded]="expandedSessionIds().has(item.sessionId)" [attr.aria-controls]="'session-detail-' + item.sessionId" [attr.aria-label]="(expandedSessionIds().has(item.sessionId) ? 'Replier le détail de ' : 'Déplier le détail de ') + item.customerName">{{ expandedSessionIds().has(item.sessionId) ? '−' : '+' }}</button></td>
                     </tr>
                     <tr class="detail-row" *ngIf="expandedSessionIds().has(item.sessionId)" [id]="'session-detail-' + item.sessionId">
                       <td colspan="13">
@@ -397,7 +414,9 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
                 <input type="checkbox" formControlName="createDebt" />
                 <span>Creer une dette au lieu d'encaisser</span>
               </label>
-              <button type="submit" [disabled]="subscriptionSaleForm.invalid">Enregistrer la vente</button>
+              <button type="submit" [disabled]="subscriptionSaleForm.invalid || sellingSubscription()">
+                {{ sellingSubscription() ? 'Enregistrement…' : 'Enregistrer la vente' }}
+              </button>
             </form>
           </ng-template>
         </div>
@@ -430,6 +449,7 @@ export class SessionsPageComponent {
   readonly pricingTiers = signal<ConnectionPricingTier[]>([]);
   readonly saleTargetSession = signal<CafeSession | null>(null);
   readonly saleModalType = signal<'product' | 'subscription' | null>(null);
+  readonly sellingSubscription = signal(false);
   readonly payTargetSession = signal<CafeSession | null>(null);
   readonly customerModalId = signal<string | null>(null);
   readonly customerPurchasesVisibleCount = signal(10);
@@ -825,20 +845,32 @@ export class SessionsPageComponent {
   }
 
   sellSubscriptionForSession(): void {
+    if (this.sellingSubscription()) {
+      return;
+    }
     const session = this.saleTargetSession();
     if (!session || this.subscriptionSaleForm.invalid) {
       this.subscriptionSaleForm.markAllAsTouched();
       return;
     }
     const { subscriptionOfferId, createDebt } = this.subscriptionSaleForm.getRawValue();
-    this.salesApi.subscriptionSale({ customerId: session.customerId, sessionId: session.sessionId, subscriptionOfferId, createDebt }).subscribe({
-      next: () => {
-        this.refreshCustomerDetails(session.customerId);
-        this.closeSaleModal();
-        this.reload();
-      },
-      error: (error: HttpErrorResponse) => this.error.set(this.resolveHttpError(error, 'Vente abonnement impossible')),
-    });
+    this.error.set('');
+    this.sellingSubscription.set(true);
+    this.salesApi.subscriptionSale({ customerId: session.customerId, sessionId: session.sessionId, subscriptionOfferId, createDebt })
+      .pipe(finalize(() => this.sellingSubscription.set(false)))
+      .subscribe({
+        next: (sale) => {
+          if (!sale?.saleId) {
+            this.error.set('Le serveur n’a pas confirmé la vente. Vérifie les achats du client avant de réessayer.');
+            return;
+          }
+          this.closeSaleModal();
+          this.notice.set('Vente d’abonnement enregistrée.');
+          this.refreshCustomerDetails(session.customerId);
+          this.reload();
+        },
+        error: (error: HttpErrorResponse) => this.error.set(this.resolveHttpError(error, 'Vente abonnement impossible')),
+      });
   }
 
   onSessionRowInteraction(session: CafeSession, event: Event): void {
@@ -949,6 +981,10 @@ export class SessionsPageComponent {
 
   trackEntry(_index: number, entry: SessionDetailEntry): string {
     return entry.id;
+  }
+
+  trackSession(_index: number, session: CafeSession): string {
+    return session.sessionId;
   }
 
   formatEntryLabel(label: string): string {

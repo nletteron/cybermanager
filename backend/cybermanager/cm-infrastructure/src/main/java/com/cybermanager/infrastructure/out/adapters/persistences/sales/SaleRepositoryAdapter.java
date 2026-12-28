@@ -48,6 +48,7 @@ public class SaleRepositoryAdapter implements SaleRepository {
         entity.quantity = line.quantity();
         entity.unitPrice = line.unitPrice().amount();
         entity.totalPrice = line.totalPrice().amount();
+        entity.vatAmount = line.vatAmount() == null ? null : line.vatAmount().amount();
 
         return entity;
     }
@@ -89,9 +90,14 @@ public class SaleRepositoryAdapter implements SaleRepository {
                 entity.sessionId,
                 SaleType.valueOf(entity.type),
                 entity.soldAt,
-                entity.lines.stream().map(line -> new SaleLine(line.label, line.quantity, new Money(line.unitPrice), new Money(line.totalPrice))).toList(),
+                entity.lines.stream().map(this::toDomainLine).toList(),
                 new Money(entity.totalAmount)
         );
+    }
+
+    private SaleLine toDomainLine(SaleLineJpaEntity line) {
+        return new SaleLine(line.label, line.quantity, new Money(line.unitPrice), new Money(line.totalPrice),
+                line.vatAmount == null ? null : new Money(line.vatAmount));
     }
 
 }

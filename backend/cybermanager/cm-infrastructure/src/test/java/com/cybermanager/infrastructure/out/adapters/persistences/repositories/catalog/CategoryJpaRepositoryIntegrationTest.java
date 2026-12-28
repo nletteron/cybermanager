@@ -19,24 +19,24 @@ class CategoryJpaRepositoryIntegrationTest extends AbstractCybermanagerJpaTest {
 
     @Test
     void shouldPersistAndFindCategoryByNameIgnoringCase() {
-        repository.save(category("Boissons"));
+        repository.save(category());
 
         assertTrue(repository.existsByNameIgnoreCase("boissons"));
     }
 
     @Test
     void shouldRejectDuplicateCategoryName() {
-        repository.save(category("Boissons"));
-        repository.save(category("Boissons"));
+        repository.save(category());
+        repository.save(category());
 
         assertThrows(DataIntegrityViolationException.class, () -> repository.flush());
     }
 
-    private CategoryJpaEntity category(String name) {
+    private CategoryJpaEntity category() {
 
         CategoryJpaEntity entity = new CategoryJpaEntity();
         entity.id = UUID.randomUUID();
-        entity.name = name;
+        entity.name = "Boissons";
         entity.description = "Description";
         entity.vatRate = new BigDecimal("18.00");
         return entity;

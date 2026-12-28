@@ -4,13 +4,17 @@ import com.cybermanager.api.dtos.monitoring.DayCustomerActivityResponse;
 import com.cybermanager.api.dtos.monitoring.DayCustomerResponse;
 import com.cybermanager.api.dtos.monitoring.SaleActivityResponse;
 import com.cybermanager.api.dtos.monitoring.SessionActivityResponse;
+import com.cybermanager.api.dtos.monitoring.VatActivityResponse;
 import com.cybermanager.application.services.monitoring.MonitoringApplicationService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
@@ -28,8 +32,11 @@ public class MonitoringController {
     }
 
     @GetMapping
-    public ResponseEntity<List<DayCustomerResponse>> customers() {
-        return ResponseEntity.ok(service.customers().stream()
+    public ResponseEntity<List<DayCustomerResponse>> customers(
+            @RequestParam(name = "startDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(name = "endDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        return ResponseEntity.ok(service.customers(startDate, endDate).stream()
                 .map(view -> new DayCustomerResponse(
                         view.customerId(),
                         view.name(),
@@ -39,14 +46,32 @@ public class MonitoringController {
                         view.purchasesTotal(),
                         view.debtTotal(),
                         view.collectedTotal(),
-                        view.sessionState()
+                        view.sessionState(),
+                        view.vatTotal(),
+                        view.missingVatCount()
+                ))
+                .toList());
+    }
+
+    @GetMapping("/vat")
+    public ResponseEntity<List<VatActivityResponse>> vat(
+            @RequestParam(name = "startDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(name = "endDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        return ResponseEntity.ok(service.vatActivity(startDate, endDate).stream()
+                .map(item -> new VatActivityResponse(
+                        item.customerId(), item.label(), format(item.purchasedAt()), item.vatAmount(), item.reconstructed()
                 ))
                 .toList());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<DayCustomerActivityResponse> customer(@PathVariable("id") UUID id) {
-        var view = service.customerActivity(id);
+    public ResponseEntity<DayCustomerActivityResponse> customer(
+            @PathVariable("id") UUID id,
+            @RequestParam(name = "startDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(name = "endDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        var view = service.customerActivity(id, startDate, endDate);
         return ResponseEntity.ok(new DayCustomerActivityResponse(
                 view.customerId(),
                 view.name(),

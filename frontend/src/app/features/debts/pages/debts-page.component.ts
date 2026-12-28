@@ -3,12 +3,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import type { CustomerDebtSummary } from '../models/debt.models';
 import { DebtsApiService } from '../services/debts-api.service';
 
 @Component({
   selector: 'app-debts-page',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ResultMessageDirective],
   template: `
     <section class="page debts-page">
       <header class="hero">
@@ -25,7 +26,7 @@ import { DebtsApiService } from '../services/debts-api.service';
         </div>
       </header>
 
-      <p class="error" *ngIf="error()">{{ error() }}</p>
+      <ng-container [appResultMessage]="error()" />
 
       <div class="filters-grid collapsible debt-filters" [class.is-collapsed]="!showFilters()">
         <label class="field">

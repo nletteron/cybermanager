@@ -6,6 +6,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import type { Customer } from '../../customers/models/customer.models';
 import { CustomersApiService } from '../../customers/services/customers-api.service';
 import type { Product } from '../../products/models/product.models';
@@ -19,7 +20,7 @@ type SalesPanelMode = 'product' | 'subscription';
 
 @Component({
   selector: 'app-sales-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, ResultMessageDirective],
   template: `
     <section class="page">
       <header class="hero">
@@ -37,7 +38,7 @@ type SalesPanelMode = 'product' | 'subscription';
         </div>
       </header>
 
-      <p class="error" *ngIf="error()">{{ error() }}</p>
+      <ng-container [appResultMessage]="error()" />
 
       <div class="filters-grid collapsible" [class.is-collapsed]="!showFilters()" [formGroup]="filters">
           <label class="field">

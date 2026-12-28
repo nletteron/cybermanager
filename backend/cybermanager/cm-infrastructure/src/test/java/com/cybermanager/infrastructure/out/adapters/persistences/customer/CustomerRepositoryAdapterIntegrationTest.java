@@ -11,8 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CustomerRepositoryAdapterIntegrationTest extends AbstractCybermanagerJpaTest {
 
@@ -32,8 +31,9 @@ class CustomerRepositoryAdapterIntegrationTest extends AbstractCybermanagerJpaTe
         entityManager.clear();
 
         assertEquals(1, result.size());
-        assertEquals(subscriber.id(), result.get(0).id());
+        assertEquals(subscriber.id(), result.getFirst().id());
         assertTrue(adapter.findById(walkIn.id()).isEmpty());
+        assertEquals(List.of(subscriber), adapter.findByIds(List.of(subscriber.id(), walkIn.id())));
     }
 
     @Test
@@ -58,7 +58,7 @@ class CustomerRepositoryAdapterIntegrationTest extends AbstractCybermanagerJpaTe
         adapter.save(updated.updateComment(null));
         entityManager.flush();
         entityManager.clear();
-        assertTrue(adapter.findById(customer.id()).orElseThrow().comment() == null);
+        assertNull(adapter.findById(customer.id()).orElseThrow().comment());
     }
 
 }

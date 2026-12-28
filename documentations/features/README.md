@@ -25,7 +25,15 @@ Format recommande :
 - F-017-frontend-observability-and-debug-logging.md
 - F-018-backend-observability-and-debug-logging.md
 - F-019-frontend-crud-filter-and-panel-standardization.md
+- F-020-customer-archiving.md
 - F-020-session-payment-and-stopped-session-sales.md
+- F-021-invoice-manager.md
+- F-022-invoice-pdf-lifecycle.md
+- F-023-company-management.md
+- F-024-database-backup-and-restore.md
+- F-025-product-category-management.md
+- F-026-backend-error-management.md
+- [F-027 – Consultation et export de la TVA](F-027-vat-report.md)
 
 ## Cycle de vie d'une feature
 
@@ -51,5 +59,6 @@ Format recommande :
 - les dates et heures affichees dans le frontend doivent suivre le format `JJ/MM/AAAA HH:mm`
 - les ecrans de liste doivent privilegier des tableaux compacts avec espaces reduits, pagination et taille de page configurable quand le volume peut croitre
 - les erreurs metier backend doivent etre retournees avec un contrat stable exploitable par le frontend (`code`, `message`, `status`, `timestamp`)
+- Les confirmations et erreurs d'opération utilisent la [zone de notifications partagée](F-019-frontend-crud-filter-and-panel-standardization.md) afin de préserver la position du contenu.
 - les references aux abonnements doivent rappeler explicitement qu'ils sont cumulables quand le contexte le justifie
 - toute evolution importante d'un ecran existant peut soit completer une feature existante, soit donner lieu a une nouvelle feature `F-XXX` si le comportement ajoute un vrai sous-domaine fonctionnel

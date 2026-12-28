@@ -27,7 +27,7 @@ public class CreateCompanyProfileUseCase {
             throw new BusinessException(BusinessErrorType.CONFLICT, BusinessErrorCode.COMPANY_PROFILE_ALREADY_EXISTS, "Le profil entreprise existe deja.");
         }
 
-        String legalName = normalizeRequired(command.legalName(), BusinessErrorCode.COMPANY_LEGAL_NAME_REQUIRED, "Le nom de l entreprise est requis.");
+        String legalName = normalizeLegalName(command.legalName());
         LocalDateTime updatedAt = LocalDateTime.now();
         CompanyProfile saved = companyProfileRepository.save(CompanyProfile.create(
                 legalName,
@@ -45,10 +45,10 @@ public class CreateCompanyProfileUseCase {
         return toView(saved);
     }
 
-    private String normalizeRequired(String value, BusinessErrorCode code, String message) {
+    private String normalizeLegalName(String value) {
         String normalized = normalize(value);
         if (normalized == null) {
-            throw new BusinessException(BusinessErrorType.VALIDATION, code, message);
+            throw new BusinessException(BusinessErrorType.VALIDATION, BusinessErrorCode.COMPANY_LEGAL_NAME_REQUIRED, "Le nom de l entreprise est requis.");
         }
         return normalized;
     }

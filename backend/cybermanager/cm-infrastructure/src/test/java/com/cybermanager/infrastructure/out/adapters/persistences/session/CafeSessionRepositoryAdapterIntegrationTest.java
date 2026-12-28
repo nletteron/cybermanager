@@ -35,7 +35,7 @@ class CafeSessionRepositoryAdapterIntegrationTest extends AbstractCybermanagerJp
         assertTrue(adapter.findById(savedActive.id()).isEmpty());
         assertTrue(adapter.findActive().isEmpty());
         assertEquals(1, adapter.findByDay(LocalDate.of(2026, 8, 12)).size());
-        assertEquals(3930, adapter.findByCustomerIds(List.of(keptCustomer)).get(0).consumedSeconds());
+        assertEquals(3930, adapter.findByCustomerIds(List.of(keptCustomer)).getFirst().consumedSeconds());
     }
 
     @Test

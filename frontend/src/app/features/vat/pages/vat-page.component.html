@@ -1,0 +1,135 @@
+<section class="page">
+  <header class="hero">
+    <h2>TVA</h2>
+    <div class="hero-actions">
+      <button type="button" class="ghost filter-toggle" (click)="showFilters.set(!showFilters())"
+        [attr.aria-expanded]="showFilters()" aria-controls="vat-filters">
+        <span class="filter-icon" aria-hidden="true"></span>
+        Filtres
+      </button>
+      <button type="button" (click)="exportPdf()" [disabled]="loading() || exporting() || !report()?.rows?.length">
+        {{ exporting() ? 'Génération du PDF…' : 'Générer le rapport PDF' }}
+      </button>
+    </div>
+  </header>
+
+  <form id="vat-filters" class="filters-grid collapsible vat-filters" [class.is-collapsed]="!showFilters()"
+    [attr.inert]="showFilters() ? null : ''" [formGroup]="filters" (ngSubmit)="load()">
+    <label class="field">
+      <span>Date de début</span>
+      <input type="date" formControlName="startDate" />
+    </label>
+    <label class="field">
+      <span>Date de fin</span>
+      <input type="date" formControlName="endDate" />
+    </label>
+    <label class="field">
+      <span>Type d’achat</span>
+      <select formControlName="type">
+        <option value="">Tous</option>
+        <option value="PRODUCTS">Produits</option>
+        <option value="SUBSCRIPTION">Abonnements</option>
+        <option value="CONNECTION_TIME">Temps de connexion</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Produit ou offre</span>
+      <input type="search" formControlName="item" />
+    </label>
+    <label class="field">
+      <span>Catégorie</span>
+      <select formControlName="category">
+        <option value="">Toutes</option>
+        <option *ngFor="let category of report()?.categories" [value]="category">{{ category }}</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Client</span>
+      <input type="search" formControlName="customer" />
+    </label>
+    <div class="actions">
+      <button type="submit" [disabled]="loading()">Appliquer</button>
+      <button type="button" class="ghost" (click)="resetFilters()" [disabled]="loading()">Réinitialiser</button>
+    </div>
+  </form>
+
+  <ng-container [appResultMessage]="error()" />
+  <ng-container [appResultMessage]="success()" resultKind="success" />
+  <p class="muted" role="status" *ngIf="loading()">Chargement des achats…</p>
+
+  <article class="panel vat-results" *ngIf="report() as report" [attr.aria-busy]="loading()">
+    <header class="section-head">
+      <div>
+        <h3>Achats et TVA</h3>
+        <p class="muted" *ngIf="appliedFilters() as applied">
+          <span *ngIf="applied.startDate">Du {{ applied.startDate | date:'dd/MM/yyyy' }} </span>
+          <span *ngIf="applied.endDate">{{ applied.startDate ? 'au' : 'Jusqu’au' }} {{ applied.endDate | date:'dd/MM/yyyy' }}</span>
+          <span *ngIf="!applied.startDate && !applied.endDate">Toutes les dates</span>
+          <span *ngIf="applied.type"> · {{ purchaseTypes[applied.type] }}</span>
+          <span *ngIf="applied.category"> · Catégorie {{ applied.category }}</span>
+          <span *ngIf="applied.item"> · Produit ou offre {{ applied.item }}</span>
+          <span *ngIf="applied.customer"> · Client {{ applied.customer }}</span>
+        </p>
+      </div>
+      <dl class="vat-totals">
+        <div><dt>Total des achats</dt><dd>{{ report.purchaseTotal | number:'1.2-2' }} EUR</dd></div>
+        <div><dt>Total TVA</dt><dd>{{ report.vatTotal | number:'1.2-2' }} EUR</dd></div>
+      </dl>
+    </header>
+
+    <div class="section-head">
+      <p class="muted">
+        {{ report.rows.length }} ligne{{ report.rows.length === 1 ? '' : 's' }}
+        <span *ngIf="report.missingVatCount"> · {{ report.missingVatCount }} sans TVA renseignée</span>
+      </p>
+      <div class="pager" *ngIf="report.rows.length > 10">
+        <label>
+          Lignes par page
+          <select #pageSize [value]="rowsPerPage()" (change)="updateRowsPerPage(pageSize.value)">
+            <option value="10">10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+          </select>
+        </label>
+        <ng-container *ngIf="totalPages() > 1">
+          <button type="button" class="ghost" (click)="page.set(page() - 1)" [disabled]="page() === 1">Précédent</button>
+          <span>Page {{ page() }} / {{ totalPages() }}</span>
+          <button type="button" class="ghost" (click)="page.set(page() + 1)" [disabled]="page() === totalPages()">Suivant</button>
+        </ng-container>
+      </div>
+    </div>
+
+    <div class="table-shell" *ngIf="visibleRows().length; else noPurchases">
+      <table class="table vat-table">
+        <thead>
+          <tr>
+            <th scope="col">Date d’achat</th>
+            <th scope="col">Produit ou offre</th>
+            <th scope="col">Type</th>
+            <th scope="col">Catégorie</th>
+            <th scope="col">Client</th>
+            <th scope="col" class="amount">Qté</th>
+            <th scope="col" class="amount">Montant</th>
+            <th scope="col" class="amount">TVA</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of visibleRows()">
+            <td>{{ row.purchaseDate }}</td>
+            <td>{{ row.label || '—' }}</td>
+            <td>{{ row.type ? purchaseTypes[row.type] : '—' }}</td>
+            <td>{{ row.category || '—' }}</td>
+            <td>{{ row.customerName || '—' }}</td>
+            <td class="amount">{{ row.quantity }}</td>
+            <td class="amount">{{ row.purchaseAmount == null ? '—' : (row.purchaseAmount | number:'1.2-2') + ' EUR' }}</td>
+            <td class="amount">
+              {{ row.vatAmount == null ? 'Non renseignée' : (row.vatAmount | number:'1.2-2') + ' EUR' }}
+              <small class="muted" *ngIf="row.reconstructed">Taux actuel</small>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ng-template #noPurchases><p class="muted">Aucun achat pour les filtres appliqués.</p></ng-template>
+  </article>
+</section>

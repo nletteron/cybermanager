@@ -29,6 +29,7 @@ public class SubscriptionOfferRepositoryAdapter implements SubscriptionOfferRepo
         entity.price = offer.price().amount();
         entity.includedMinutes = offer.includedMinutes();
         entity.status = offer.status().name();
+        entity.vatRate = offer.vatRate();
         return toDomain(repository.save(entity));
     }
 
@@ -53,7 +54,7 @@ public class SubscriptionOfferRepositoryAdapter implements SubscriptionOfferRepo
     }
 
     private SubscriptionOffer toDomain(SubscriptionOfferJpaEntity entity) {
-        return new SubscriptionOffer(new SubscriptionOfferId(entity.id), entity.name, new Money(entity.price), entity.includedMinutes, SubscriptionOfferStatus.valueOf(entity.status));
+        return new SubscriptionOffer(new SubscriptionOfferId(entity.id), entity.name, new Money(entity.price), entity.includedMinutes, SubscriptionOfferStatus.valueOf(entity.status), entity.vatRate);
     }
 
 }

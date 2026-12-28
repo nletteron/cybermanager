@@ -20,11 +20,13 @@ Organisation des fichiers : [configuration dev/prod](configuration/README.md).
 - JDK 21 et Maven 3.9+, accessibles dans le `PATH`.
 - Node.js 22.12+ (branche 22) ou 24.x et npm 11.9.0 (`frontend/package.json`).
 - Docker Engine avec Compose v2 sous Linux, ou Docker Desktop en mode conteneurs Linux sous Windows.
-- Trois terminaux PowerShell ou Bash pour les deux API et le frontend.
+- Deux terminaux avec les lanceurs Windows, ou trois pour lancer les API et le frontend séparément.
 
 Les commandes suivantes partent de la **racine du dépôt**, sauf indication contraire. Les valeurs PostgreSQL et JWT versionnées sont réservées au développement.
 
 ## Démarrage Windows et Linux
+
+Sous Windows, les [scripts de développement](configuration/dev/README.md#scripts-windows) préparent l’environnement et lancent les deux backends et le frontend.
 
 ### 1. PostgreSQL
 

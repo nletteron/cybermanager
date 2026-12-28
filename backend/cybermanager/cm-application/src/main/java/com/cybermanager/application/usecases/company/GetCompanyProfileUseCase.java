@@ -17,7 +17,7 @@ public class GetCompanyProfileUseCase {
     }
 
     @Transactional(readOnly = true)
-    public CompanyProfileView execute(GetCompanyProfileQuery query) {
+    public CompanyProfileView execute(GetCompanyProfileQuery ignoredQuery) {
         return companyProfileRepository.findCurrent()
                 .map(this::toView)
                 .orElse(null);

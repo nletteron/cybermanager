@@ -28,8 +28,8 @@ class InvoiceRepositoryAdapterIntegrationTest extends AbstractCybermanagerJpaTes
 
         assertTrue(adapter.findById(invoice.id()).isPresent());
         assertEquals(1, result.size());
-        assertEquals("INV-2026-001", result.get(0).invoiceNumber());
-        assertEquals("Connexion", result.get(0).lines().get(0).label());
+        assertEquals("INV-2026-001", result.getFirst().invoiceNumber());
+        assertEquals("Connexion", result.getFirst().lines().getFirst().label());
     }
 
     @Test

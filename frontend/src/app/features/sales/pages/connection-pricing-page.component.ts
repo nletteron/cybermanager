@@ -1,14 +1,15 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import type { ConnectionPricingTier } from '../models/sales.models';
 import { SalesApiService } from '../services/sales-api.service';
 
 @Component({
   selector: 'app-connection-pricing-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, ResultMessageDirective],
   template: `
     <section class="page">
       <header class="hero">
@@ -26,6 +27,9 @@ import { SalesApiService } from '../services/sales-api.service';
         </div>
       </header>
 
+      <ng-container [appResultMessage]="errorMessage()" />
+      <ng-container [appResultMessage]="successMessage()" resultKind="success" />
+
       <div class="grid">
         <section class="panel">
           <div class="panel-header">
@@ -35,11 +39,13 @@ import { SalesApiService } from '../services/sales-api.service';
             <button type="button" class="secondary" (click)="loadPricing()">Recharger</button>
           </div>
 
-          <table class="table" *ngIf="tiers().length > 0; else emptyState">
+          <div class="table-shell" *ngIf="tiers().length > 0; else emptyState">
+          <table class="table">
             <thead>
               <tr>
                 <th>Duree</th>
                 <th>Prix</th>
+                <th>TVA</th>
                 <th>Cree le</th>
                 <th>Modifie le</th>
                 <th></th>
@@ -66,6 +72,15 @@ import { SalesApiService } from '../services/sales-api.service';
                   </ng-container>
                   <ng-template #tierPriceView>{{ tier.price | number:'1.2-2' }} EUR</ng-template>
                 </td>
+                <td>
+                  <ng-container *ngIf="editingTierKey() === tierKey(tier); else tierVatView">
+                    <div [formGroup]="editTierForm">
+                      <input class="price-input" type="number" min="0" max="100" step="0.01"
+                        aria-label="TVA (%)" formControlName="vatRate" />
+                    </div>
+                  </ng-container>
+                  <ng-template #tierVatView>{{ tier.vatRate == null ? 'Non renseignée' : (tier.vatRate | number:'1.0-2') + ' %' }}</ng-template>
+                </td>
                 <td>{{ formatDateTime(tier.createdAt) }}</td>
                 <td>{{ formatDateTime(tier.updatedAt) }}</td>
                 <td class="row-actions">
@@ -81,6 +96,7 @@ import { SalesApiService } from '../services/sales-api.service';
               </tr>
             </tbody>
           </table>
+          </div>
           <ng-template #emptyState>
             <p class="empty">Aucune plage definie pour le moment.</p>
           </ng-template>
@@ -111,10 +127,12 @@ import { SalesApiService } from '../services/sales-api.service';
                 Prix
                 <input type="number" min="0" step="0.01" formControlName="price" />
               </label>
+              <label>
+                TVA (%)
+                <input type="number" min="0" max="100" step="0.01" formControlName="vatRate" />
+              </label>
               <button type="submit">Ajouter la plage</button>
             </form>
-            <p class="feedback error" *ngIf="errorMessage()">{{ errorMessage() }}</p>
-            <p class="feedback success" *ngIf="successMessage()">{{ successMessage() }}</p>
           </div>
         </section>
       </div>
@@ -165,15 +183,18 @@ export class ConnectionPricingPageComponent {
   readonly isCalculatorOpen = signal(false);
   readonly editingTierKey = signal<string | null>(null);
   readonly canReturnToSales = signal(false);
+  private readonly vatValidators = [Validators.required, Validators.min(0), Validators.max(100), Validators.pattern(/^\d+(?:\.\d{1,2})?$/)];
   readonly tierForm = this.fb.nonNullable.group({
     hours: [0],
     minutes: [0],
     price: [0],
+    vatRate: this.fb.control<number | null>(null, this.vatValidators),
   });
   readonly editTierForm = this.fb.nonNullable.group({
     hours: [0],
     minutes: [0],
     price: [0],
+    vatRate: this.fb.control<number | null>(null, this.vatValidators),
   });
   readonly calculatorForm = this.fb.nonNullable.group({
     hours: [0],
@@ -224,7 +245,7 @@ export class ConnectionPricingPageComponent {
   }
 
   addTier(): void {
-    const { hours, minutes, price } = this.tierForm.getRawValue();
+    const { hours, minutes, price, vatRate } = this.tierForm.getRawValue();
     const durationMinutes = hours * 60 + minutes;
     if (durationMinutes <= 0) {
       this.errorMessage.set('La duree doit etre superieure a zero.');
@@ -236,6 +257,11 @@ export class ConnectionPricingPageComponent {
       this.successMessage.set('');
       return;
     }
+    if (this.tierForm.controls.vatRate.invalid) {
+      this.errorMessage.set('Saisissez un taux de TVA entre 0 et 100 %, avec deux décimales au maximum.');
+      this.successMessage.set('');
+      return;
+    }
 
     const nextTier: ConnectionPricingTier = {
       id: null,
@@ -243,13 +269,14 @@ export class ConnectionPricingPageComponent {
       minutes,
       durationMinutes,
       price,
+      vatRate,
       createdAt: null,
       updatedAt: null,
     };
     const filtered = this.tiers().filter((tier) => this.tierKey(tier) !== this.tierKey(nextTier) && tier.durationMinutes !== durationMinutes);
     filtered.push(nextTier);
     this.tiers.set(this.sortTiers(filtered));
-    this.tierForm.reset({ hours: 0, minutes: 0, price: 0 });
+    this.tierForm.reset({ hours: 0, minutes: 0, price: 0, vatRate: null });
     this.errorMessage.set('');
     this.successMessage.set('La nouvelle plage a ete preparee. Valide la grille pour la prendre en compte.');
   }
@@ -260,6 +287,7 @@ export class ConnectionPricingPageComponent {
       hours: tier.hours,
       minutes: tier.minutes,
       price: tier.price,
+      vatRate: tier.vatRate,
     });
     this.errorMessage.set('');
     this.successMessage.set('');
@@ -267,7 +295,7 @@ export class ConnectionPricingPageComponent {
 
   cancelTierEdit(): void {
     this.editingTierKey.set(null);
-    this.editTierForm.reset({ hours: 0, minutes: 0, price: 0 });
+    this.editTierForm.reset({ hours: 0, minutes: 0, price: 0, vatRate: null });
     this.errorMessage.set('');
   }
 
@@ -283,7 +311,7 @@ export class ConnectionPricingPageComponent {
       return;
     }
 
-    const { hours, minutes, price } = this.editTierForm.getRawValue();
+    const { hours, minutes, price, vatRate } = this.editTierForm.getRawValue();
     const safeHours = Math.max(0, Number(hours ?? 0));
     const safeMinutes = Math.max(0, Math.min(59, Number(minutes ?? 0)));
     const safePrice = Number(price ?? 0);
@@ -299,6 +327,11 @@ export class ConnectionPricingPageComponent {
       this.successMessage.set('');
       return;
     }
+    if (this.editTierForm.controls.vatRate.invalid) {
+      this.errorMessage.set('Saisissez un taux de TVA entre 0 et 100 %, avec deux décimales au maximum.');
+      this.successMessage.set('');
+      return;
+    }
     if (this.tiers().some((tier) => this.tierKey(tier) !== key && tier.durationMinutes === durationMinutes)) {
       this.errorMessage.set('Une plage avec cette duree existe deja.');
       this.successMessage.set('');
@@ -306,7 +339,7 @@ export class ConnectionPricingPageComponent {
     }
 
     this.tiers.set(this.sortTiers(this.tiers().map((tier) => this.tierKey(tier) === key
-      ? { ...tier, hours: safeHours, minutes: safeMinutes, durationMinutes, price: safePrice }
+      ? { ...tier, hours: safeHours, minutes: safeMinutes, durationMinutes, price: safePrice, vatRate }
       : tier)));
     this.editingTierKey.set(null);
     this.errorMessage.set('');
@@ -336,15 +369,21 @@ export class ConnectionPricingPageComponent {
     }
 
     this.salesApi.updatePricing({
-      tiers: this.tiers().map((tier) => ({ hours: tier.hours, minutes: tier.minutes, price: tier.price })),
-    }).subscribe((pricing) => {
-      this.loadedTiers.set(pricing.tiers);
-      this.tiers.set(pricing.tiers);
-      this.tierForm.reset({ hours: 0, minutes: 0, price: 0 });
-      this.editingTierKey.set(null);
-      this.errorMessage.set('');
-      this.successMessage.set('La nouvelle grille tarifaire a bien ete prise en compte.');
-      this.showAddTierPanel.set(false);
+      tiers: this.tiers().map(({ hours, minutes, price, vatRate }) => ({ hours, minutes, price, vatRate })),
+    }).subscribe({
+      next: (pricing) => {
+        this.loadedTiers.set(pricing.tiers);
+        this.tiers.set(pricing.tiers);
+        this.tierForm.reset({ hours: 0, minutes: 0, price: 0, vatRate: null });
+        this.editingTierKey.set(null);
+        this.errorMessage.set('');
+        this.successMessage.set('La nouvelle grille tarifaire a bien ete prise en compte.');
+        this.showAddTierPanel.set(false);
+      },
+      error: () => {
+        this.errorMessage.set('La grille tarifaire n’a pas pu être enregistrée.');
+        this.successMessage.set('');
+      },
     });
   }
 
@@ -412,6 +451,7 @@ export class ConnectionPricingPageComponent {
       this.sortTiers(tiers).map((tier) => ({
         durationMinutes: tier.durationMinutes,
         price: Number(tier.price),
+        vatRate: tier.vatRate,
       })),
     );
   }

@@ -1,9 +1,13 @@
 <section class="page">
   <header class="hero">
     <div>
-      <p class="eyebrow">Dashboard du jour</p>
       <h2>Dashboard</h2>
-      <p class="lede">Suivi de la journee avec filtres de liste, detail client et historique des ventes et sessions.</p>
+      <p class="muted">
+        {{ appliedPeriod().startDate | date:'dd/MM/yyyy' }}
+        <ng-container *ngIf="appliedPeriod().startDate !== appliedPeriod().endDate">
+          au {{ appliedPeriod().endDate | date:'dd/MM/yyyy' }}
+        </ng-container>
+      </p>
       <div class="hero-actions">
         <button type="button" class="ghost filter-toggle" (click)="showFilters.set(!showFilters())" [attr.aria-expanded]="showFilters()">
           <span class="filter-icon" aria-hidden="true"></span>
@@ -13,9 +17,9 @@
     </div>
   </header>
 
-  <p class="error" *ngIf="error()">{{ error() }}</p>
+  <ng-container [appResultMessage]="error()" />
 
-  <div class="filters-grid collapsible" [class.is-collapsed]="!showFilters()">
+  <div class="filters-grid collapsible" [class.is-collapsed]="!showFilters()" [attr.inert]="showFilters() ? null : ''">
     <label class="field">
       <span>Client</span>
       <input [ngModel]="customerFilter()" (ngModelChange)="updateCustomerFilter($event)" placeholder="Filtrer par nom" />
@@ -44,19 +48,47 @@
         <option *ngFor="let size of pageSizeOptions" [ngValue]="size">{{ size }}</option>
       </select>
     </label>
+
+    <label class="field">
+      <span>Date de début</span>
+      <input type="date" [ngModel]="startDate()" (ngModelChange)="startDate.set($event)" />
+    </label>
+
+    <label class="field">
+      <span>Date de fin</span>
+      <input type="date" [ngModel]="endDate()" (ngModelChange)="endDate.set($event)" />
+    </label>
+
+    <div class="period-actions">
+      <p class="error" *ngIf="periodError()" role="alert">{{ periodError() }}</p>
+      <button type="button" class="ghost" (click)="applyPeriod()" [disabled]="!!periodError()">
+        Appliquer la période
+      </button>
+    </div>
   </div>
 
-  <div class="grid">
+  <p class="muted" *ngIf="loadingCustomers()" role="status">Chargement de la période…</p>
+
+  <div class="grid" *ngIf="customersReady()">
     <article class="panel">
       <div class="stats">
         <article class="stat-card">
-          <span>Argent encaisse</span>
+          <span>Argent encaissé</span>
           <strong>{{ totalCollected() | number:'1.2-2' }} EUR</strong>
         </article>
         <article class="stat-card">
           <span>Dettes actuelles</span>
           <strong>{{ totalDebtCreated() | number:'1.2-2' }} EUR</strong>
         </article>
+        <button type="button" class="stat-card vat-card" draggable="true"
+          (click)="openVatDetail()" (dragstart)="startVatDrag($event)" (dragend)="draggingVat.set(false)"
+          [attr.aria-expanded]="showVatDetail()" aria-controls="dashboard-detail">
+          <span>Calcul TVA</span>
+          <strong>{{ totalVat() | number:'1.2-2' }} EUR</strong>
+          <span *ngIf="missingVatCount() as missing">
+            {{ missing }} ligne{{ missing > 1 ? 's' : '' }} sans TVA enregistrée
+          </span>
+        </button>
       </div>
 
       <div class="panel-header">
@@ -64,55 +96,99 @@
           {{ filteredCustomers().length }} client{{ filteredCustomers().length > 1 ? 's' : '' }}
           <span *ngIf="filteredCustomers().length !== customers().length">sur {{ customers().length }}</span>
         </p>
+        <button
+          type="button"
+          class="ghost"
+          aria-controls="dashboard-customer-list"
+          [attr.aria-expanded]="showCustomerList()"
+          (click)="showCustomerList.set(!showCustomerList())"
+        >
+          {{ showCustomerList() ? 'Masquer la liste' : 'Détail des clients' }}
+        </button>
+      </div>
+
+      <div id="dashboard-customer-list" [hidden]="!showCustomerList()">
         <div class="pager client-pager" *ngIf="totalPages() > 1">
           <button type="button" class="ghost" (click)="previousPage()" [disabled]="currentPage() === 1">Precedent</button>
           <span>Page {{ currentPage() }} / {{ totalPages() }}</span>
           <button type="button" class="ghost" (click)="nextPage()" [disabled]="currentPage() === totalPages()">Suivant</button>
         </div>
+
+        <table class="table" *ngIf="pagedCustomers().length > 0; else emptyState">
+          <thead>
+            <tr><th>Client</th><th>Type</th><th>Temps</th><th>Achats</th><th>Dette</th><th>Etat</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let item of pagedCustomers()"
+              [class.active]="detail()?.customerId === item.customerId"
+              [class.draggable-row]="true"
+              draggable="true"
+              (dragstart)="startCustomerDrag($event, item.customerId)"
+              (dragend)="endCustomerDrag()"
+            >
+              <td><strong>{{ item.name }}</strong></td>
+              <td><span [class]="customerTypeChipClass(item.type)">{{ customerTypeLabel(item.type) }}</span></td>
+              <td>{{ item.consumedMinutes }} min</td>
+              <td>{{ item.purchasesTotal | number:'1.2-2' }} EUR</td>
+              <td>{{ item.debtTotal | number:'1.2-2' }} EUR</td>
+              <td>{{ item.state }}</td>
+              <td><button type="button" (click)="loadDetail(item.customerId)">Detail</button></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <ng-template #emptyState>
+          <p class="muted">Aucune activite a afficher pour ces filtres.</p>
+        </ng-template>
       </div>
-
-      <table class="table" *ngIf="pagedCustomers().length > 0; else emptyState">
-        <thead>
-          <tr><th>Client</th><th>Type</th><th>Temps</th><th>Achats</th><th>Dette</th><th>Etat</th><th></th></tr>
-        </thead>
-        <tbody>
-          <tr
-            *ngFor="let item of pagedCustomers()"
-            [class.active]="detail()?.customerId === item.customerId"
-            [class.draggable-row]="true"
-            draggable="true"
-            (dragstart)="startCustomerDrag($event, item.customerId)"
-            (dragend)="endCustomerDrag()"
-          >
-            <td><strong>{{ item.name }}</strong></td>
-            <td><span [class]="customerTypeChipClass(item.type)">{{ customerTypeLabel(item.type) }}</span></td>
-            <td>{{ item.consumedMinutes }} min</td>
-            <td>{{ item.purchasesTotal | number:'1.2-2' }} EUR</td>
-            <td>{{ item.debtTotal | number:'1.2-2' }} EUR</td>
-            <td>{{ item.state }}</td>
-            <td><button type="button" (click)="loadDetail(item.customerId)">Detail</button></td>
-          </tr>
-        </tbody>
-      </table>
-
-      <ng-template #emptyState>
-        <p class="muted">Aucune activite a afficher pour ces filtres.</p>
-      </ng-template>
     </article>
 
     <article
+      *ngIf="showCustomerList() || detail() || showVatDetail() || draggingVat()"
+      id="dashboard-detail"
       class="panel stack detail-panel"
-      [class.open]="!!detail()"
-      [class.drop-target]="!detail()"
-      [attr.aria-hidden]="!detail()"
+      [class.open]="!!detail() || showVatDetail()"
+      [class.drop-target]="(!detail() && !showVatDetail()) || draggingVat()"
+      [attr.aria-hidden]="!detail() && !showVatDetail()"
       (dragover)="allowDetailDrop($event)"
       (drop)="dropCustomerInDetail($event)"
     >
-      <ng-container *ngIf="detail() as detail; else noSelection">
+      <ng-container *ngIf="showVatDetail()">
+        <div class="detail-header">
+          <h3>Calcul TVA</h3>
+          <button type="button" class="ghost" (click)="closeDetail()">Fermer</button>
+        </div>
+        <ng-container [appResultMessage]="vatError()" />
+        <p class="muted" *ngIf="!vatActivity() && !vatError()" role="status">Chargement du détail de TVA…</p>
+        <ng-container *ngIf="vatActivity()">
+          <div class="table-shell vat-table" *ngIf="filteredVatActivity().length; else noVatActivity">
+            <table class="table compact">
+              <thead>
+                <tr><th>Produit</th><th>Date d’achat</th><th>Client</th><th>TVA exacte</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let item of filteredVatActivity()">
+                  <td>{{ item.label }}</td>
+                  <td>{{ item.purchasedAt }}</td>
+                  <td>{{ item.customerName }}</td>
+                  <td>
+                    {{ item.vatAmount == null ? 'Non renseignée' : (item.vatAmount | number:'1.2-2') + ' EUR' }}
+                    <small class="muted" *ngIf="item.reconstructed">Taux actuel</small>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <ng-template #noVatActivity><p class="muted">Aucun achat sur la période pour ces filtres.</p></ng-template>
+        </ng-container>
+      </ng-container>
+
+      <ng-container *ngIf="!showVatDetail() && detail() as detail">
         <div class="detail-header">
           <div>
             <h3>{{ detail.name }}</h3>
-            <p class="muted">Detail d'activite du jour</p>
+            <p class="muted">Activité sur la période</p>
           </div>
           <button type="button" class="ghost" (click)="closeDetail()">Fermer</button>
         </div>
@@ -151,7 +227,7 @@
               </tr>
             </tbody>
           </table>
-          <ng-template #noSales><p class="muted">Aucun produit sur la journee.</p></ng-template>
+          <ng-template #noSales><p class="muted">Aucun produit sur la période.</p></ng-template>
         </section>
 
         <section class="stack">
@@ -175,7 +251,7 @@
               </tr>
             </tbody>
           </table>
-          <ng-template #noSessions><p class="muted">Aucune session sur la journee.</p></ng-template>
+          <ng-template #noSessions><p class="muted">Aucune session sur la période.</p></ng-template>
         </section>
 
         <div class="detail-footer" *ngIf="canShowFullHistoryButton()">
@@ -185,9 +261,7 @@
         </div>
       </ng-container>
 
-      <ng-template #noSelection>
-        <p class="muted">Selectionnez un client ou glissez-deposez-en un ici pour afficher le detail.</p>
-      </ng-template>
+      <p class="muted" *ngIf="!detail() && !showVatDetail()">Déposez un client ou l’encart Calcul TVA ici.</p>
     </article>
   </div>
 </section>

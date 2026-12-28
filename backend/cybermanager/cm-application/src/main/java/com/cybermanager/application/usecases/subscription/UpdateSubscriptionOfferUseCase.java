@@ -25,12 +25,12 @@ public class UpdateSubscriptionOfferUseCase {
         ActorSupport.requireAdmin(command.actorRoles());
         var offer = repository.findById(new SubscriptionOfferId(command.offerId()))
                 .orElseThrow(() -> new IllegalArgumentException("Subscription offer not found"));
-        return toView(repository.save(offer.update(command.name(), new Money(command.price()), command.includedMinutes())));
+        return toView(repository.save(offer.update(command.name(), new Money(command.price()), command.includedMinutes(), command.vatRate())));
     }
 
 
     private SubscriptionOfferView toView(SubscriptionOffer offer) {
-        return new SubscriptionOfferView(offer.id().value(), offer.name(), offer.price().amount(), offer.includedMinutes(), offer.status().name());
+        return new SubscriptionOfferView(offer.id().value(), offer.name(), offer.price().amount(), offer.includedMinutes(), offer.status().name(), offer.vatRate());
     }
 
 }

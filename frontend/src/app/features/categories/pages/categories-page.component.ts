@@ -3,13 +3,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import { CmButtonComponent, CmInputComponent, CmTextareaComponent } from '../../../shared/components/design-system';
 import type { Category } from '../models/category.models';
 import { CategoriesApiService } from '../services/categories-api.service';
 
 @Component({
   selector: 'app-categories-page',
-  imports: [CommonModule, ReactiveFormsModule, CmButtonComponent, CmInputComponent, CmTextareaComponent],
+  imports: [CommonModule, ReactiveFormsModule, CmButtonComponent, CmInputComponent, CmTextareaComponent, ResultMessageDirective],
   template: `
     <section class="page">
       <header>
@@ -17,8 +18,8 @@ import { CategoriesApiService } from '../services/categories-api.service';
         <h2>Categories</h2>
       </header>
 
-      <p class="success" *ngIf="message()">{{ message() }}</p>
-      <p class="error" *ngIf="error()">{{ error() }}</p>
+      <ng-container [appResultMessage]="message()" resultKind="success" />
+      <ng-container [appResultMessage]="error()" />
 
       <div class="toolbar">
         <div class="actions">

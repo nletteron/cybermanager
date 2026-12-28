@@ -50,12 +50,14 @@ Utiliser cette skill lorsqu'une demande concerne :
 - une configuration metier absente reste absente : aucun adapter ne doit retourner de fallback code en dur donnant l'illusion de donnees persistees
 - les grilles, tarifs et autres configurations metier doivent avoir des tables explicites et retourner un etat vide tant qu'elles n'ont pas ete creees par l'application
 - ne jamais modifier une migration Flyway deja livree ; ajouter une nouvelle version
+- Lorsqu'une formule de calcul persistée change, préserver les données de l'ancienne formule et versionner la nouvelle représentation quand leur sens diffère. Pour la TVA des achats, respecter la distinction entre les colonnes historiques V10 et les valeurs V11 décrites dans [F-027](../../../documentations/features/F-027-vat-report.md). Préserver `NULL` pour un montant absent et 0 pour un montant enregistré à zéro.
 - ne pas casser la compatibilite avec les modules backend existants
 - toute recherche metier potentiellement volumique est accompagnee d'une verification d'index
 - privilegier les filtrages en base plutot qu'un `findAll()` suivi d'un filtrage en memoire
 - pour l'archivage, le reporting ou la purge :
   - identifier les colonnes de filtre exactes
   - indexer les colonnes de filtre et de tri frequentes
+  - vérifier les index utilisés pour chaque date métier et pour sa branche historique le cas échéant. Pour les sessions facturées, la sélection utilise `paid_at` puis `ended_at` si la date de règlement est absente.
   - verifier les suppressions batch et l'ordre des dependances
   - preferer des operations atomiques et transactionnelles
 
@@ -67,6 +69,8 @@ Utiliser cette skill lorsqu'une demande concerne :
 4. Limiter la migration au schema, contraintes, index et transformations necessaires ; la seule donnee initiale autorisee est le premier administrateur explicitement demande avec son role `ADMIN`.
 5. Verifier le mode `hibernate` avec `CM_DB_MODE=hibernate` et confirmer que le schema est recree sans conserver les donnees du lancement precedent.
 6. Verifier le mode `flyway` sur une base vide avec `CM_DB_MODE=flyway` et confirmer que `ddl-auto: validate` passe.
+   - Pour une migration qui touche des données historiques, vérifier aussi la mise à niveau depuis la dernière version de schéma concernée avec des données représentatives.
+   - Sous Windows, utiliser les [lanceurs existants](../../../configuration/dev/README.md#scripts-windows) pour vérifier ou démarrer l'environnement de développement. Sur le PostgreSQL Docker du projet, le lanceur configure la baseline à 0 si l'historique Flyway de l'API concernée manque. Sur une base fournie par `CM_DB_URL`, suivre la procédure d'initialisation documentée pour cette base.
 7. Documenter les variables, le lancement, la migration, les index et les points de vigilance.
 8. Rechercher toute nouvelle injection de donnees (`CommandLineRunner`, `ApplicationRunner`, `data.sql`, `import.sql`, `INSERT`) et la refuser hors migration idempotente du premier administrateur.
 

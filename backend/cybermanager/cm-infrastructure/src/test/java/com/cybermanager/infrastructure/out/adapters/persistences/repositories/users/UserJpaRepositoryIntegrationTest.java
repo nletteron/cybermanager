@@ -26,7 +26,7 @@ class UserJpaRepositoryIntegrationTest extends AbstractCybermanagerJpaTest {
         assertTrue(repository.existsByEmail(user.getEmail()));
         assertTrue(repository.findByEmail(user.getEmail()).isPresent());
         assertFalse(repository.existsByEmailAndIdNot(user.getEmail(), user.getId()));
-        assertEquals(user.getEmail(), repository.findByStatus(UserStatusJpa.ACTIVE).get(0).getEmail());
+        assertEquals(user.getEmail(), repository.findByStatus(UserStatusJpa.ACTIVE).getFirst().getEmail());
     }
 
     @Test

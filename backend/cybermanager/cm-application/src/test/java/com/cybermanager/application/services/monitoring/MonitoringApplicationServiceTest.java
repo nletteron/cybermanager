@@ -1,15 +1,21 @@
 package com.cybermanager.application.services.monitoring;
 
 import com.cybermanager.application.ports.monitoring.DailyMonitoringQuery;
+import com.cybermanager.application.services.shared.BusinessException;
 import com.cybermanager.application.views.monitoring.DailyCustomerActivityView;
+import com.cybermanager.domain.exceptions.BusinessErrorCode;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class MonitoringApplicationServiceTest {
@@ -19,9 +25,11 @@ class MonitoringApplicationServiceTest {
         DailyMonitoringQuery queryAdapter = mock(DailyMonitoringQuery.class);
         MonitoringApplicationService service = new MonitoringApplicationService(queryAdapter);
 
-        when(queryAdapter.getDailyCustomers()).thenReturn(List.of());
+        LocalDate today = LocalDate.now();
 
-        assertEquals(List.of(), service.customers());
+        service.customers(null, null);
+
+        verify(queryAdapter).getDailyCustomers(today.atStartOfDay(), today.plusDays(1).atStartOfDay());
     }
 
     @Test
@@ -31,9 +39,36 @@ class MonitoringApplicationServiceTest {
         UUID customerId = UUID.randomUUID();
         DailyCustomerActivityView activity = mock(DailyCustomerActivityView.class);
 
-        when(queryAdapter.getDailyCustomerActivity(customerId)).thenReturn(activity);
+        LocalDate start = LocalDate.of(2026, 8, 12);
+        LocalDate end = start.plusDays(2);
 
-        assertSame(activity, service.customerActivity(customerId));
+        when(queryAdapter.getDailyCustomerActivity(customerId, start.atStartOfDay(), end.plusDays(1).atStartOfDay()))
+                .thenReturn(activity);
+
+        assertSame(activity, service.customerActivity(customerId, start, end));
+    }
+
+    @Test
+    void shouldUseADayWhenOnlyOneDateIsProvided() {
+        DailyMonitoringQuery queryAdapter = mock(DailyMonitoringQuery.class);
+        MonitoringApplicationService service = new MonitoringApplicationService(queryAdapter);
+        LocalDate date = LocalDate.of(2026, 8, 12);
+
+        service.customers(null, date);
+
+        verify(queryAdapter).getDailyCustomers(date.atStartOfDay(), date.plusDays(1).atStartOfDay());
+    }
+
+    @Test
+    void shouldRejectAnInvertedPeriod() {
+        DailyMonitoringQuery queryAdapter = mock(DailyMonitoringQuery.class);
+        MonitoringApplicationService service = new MonitoringApplicationService(queryAdapter);
+        LocalDate start = LocalDate.of(2026, 8, 12);
+
+        var exception = assertThrows(BusinessException.class, () -> service.customers(start, start.minusDays(1)));
+
+        assertEquals(BusinessErrorCode.MONITORING_PERIOD_INVALID, exception.businessErrorCode());
+        verifyNoInteractions(queryAdapter);
     }
 
 }

@@ -16,6 +16,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -60,10 +61,10 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(UserManagementException.class)
     ResponseEntity<ApiErrorResponse> handleUserBusiness(UserManagementException exception) {
-        return handleBusiness((BusinessException) exception);
+        return handleBusiness(exception);
     }
 
-    @ExceptionHandler({IllegalArgumentException.class, MethodArgumentNotValidException.class})
+    @ExceptionHandler({IllegalArgumentException.class, MethodArgumentNotValidException.class, MethodArgumentTypeMismatchException.class})
     ResponseEntity<ApiErrorResponse> handleBadRequest(Exception exception) {
         LOGGER.warn("Bad request handled message={}", exception.getMessage());
         return toResponse(infrastructureResolver.resolve(InfrastructureErrorCode.BAD_REQUEST));

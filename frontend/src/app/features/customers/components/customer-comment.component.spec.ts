@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
+
+import { ResultMessagesService } from '../../../core/services/result-messages.service';
 import type { CustomerComment } from '../models/customer.models';
 import { CustomersApiService } from '../services/customers-api.service';
 import { CustomerCommentComponent } from './customer-comment.component';
@@ -33,7 +35,10 @@ describe('CustomerCommentComponent', () => {
     textarea.dispatchEvent(new FocusEvent('blur'));
     fixture.detectChanges();
     expect(updateComment).toHaveBeenCalledWith('client-1', 'Nouvelle note\nDeuxième ligne');
-    expect(fixture.nativeElement.textContent).toContain('Commentaire enregistré.');
+    expect(TestBed.inject(ResultMessagesService).messages()).toEqual([
+      expect.objectContaining({ kind: 'success', text: 'Commentaire enregistré.' }),
+    ]);
+    expect(fixture.nativeElement.textContent).not.toContain('Commentaire enregistré.');
     component.form.controls.comment.setValue('   ');
     textarea.dispatchEvent(new FocusEvent('blur'));
     expect(updateComment).toHaveBeenLastCalledWith('client-1', null);

@@ -37,6 +37,8 @@ Permettre de definir des offres d'abonnement avec un prix et une duree de connex
 
 - une offre d'abonnement possede un nom
 - une offre d'abonnement possede un prix
+- Le formulaire de création et de modification exige un taux de TVA entre 0 et 100 %, avec deux décimales au maximum. Les offres conservées sans taux affichent `Non renseignée`.
+- À la vente, le taux est appliqué au montant de la ligne et la TVA est conservée au centime selon les règles de [consultation de la TVA](F-027-vat-report.md).
 - une offre d'abonnement possede une duree de connexion incluse
 - une offre d'abonnement peut etre active ou inactive
 - une offre inactive ne peut plus etre vendue
@@ -85,7 +87,7 @@ Permettre de definir des offres d'abonnement avec un prix et une duree de connex
 
 ### Parametres et comportements API
 - `GET /api/subscription-offers` accepte `term` et `status`
-- les DTO d'entree et de sortie exposent `name`, `price`, `includedMinutes` et `status`
+- Les DTO d'entrée et de sortie exposent `name`, `price`, `includedMinutes` et `vatRate`. La réponse expose aussi `status`.
 - les routes d'ecriture exigent un bearer token et restituent l'offre courante apres traitement
 - les erreurs metier exposees par les routes d'ecriture suivent un contrat stable exploitable par le frontend
 
@@ -104,7 +106,7 @@ Permettre de definir des offres d'abonnement avec un prix et une duree de connex
 - duration-display
 - offer-status-badge
 - `cm-button` pour les actions de creation, edition, pagination, fermeture, sauvegarde, statut et suppression
-- `cm-input` pour le filtre libelle, le nom, le prix et les minutes incluses
+- `cm-input` pour le filtre libellé, le nom, le prix, les minutes incluses et la TVA
 - `cm-select` pour le statut et la taille de page
 
 ### Design system frontend
@@ -122,16 +124,16 @@ Permettre de definir des offres d'abonnement avec un prix et une duree de connex
 - l'edition d'une offre recharge le formulaire avec les donnees courantes dans ce meme panneau
 - apres sauvegarde, changement de statut ou suppression, la liste est rechargee
 - l'utilisateur reste sur le meme ecran apres action avec retour immediat sur la liste mise a jour
-- les messages d'erreur restent visibles dans la page
+- Les confirmations et erreurs d'opération s'affichent dans la [zone partagée](F-019-frontend-crud-filter-and-panel-standardization.md).
 - la duree incluse est saisie et affichee en minutes pour rester coherente avec l'API
 - les ecrans qui vendent ou resumment un abonnement doivent rappeler que les abonnements se cumulent
 - les ecrans qui consomment les offres actives dans des modales ou panneaux operationnels doivent relire ces offres a l'ouverture pour prendre en compte les modifications recentes
 
 ## Criteres d'acceptation
 
-- un abonnement peut etre cree avec un prix et une duree
+- Une offre peut être créée avec un prix, une durée et un taux de TVA. Le formulaire accepte explicitement 0 %.
 - un abonnement inactif ne peut plus etre vendu
-- la liste affiche le prix et la duree
+- La liste affiche le prix, la durée et le taux de TVA.
 - les offres sont triables et filtrables
 - le bouton de creation et les actions de liste sont operationnels dans l'UI
 - une offre peut etre supprimee depuis l'ecran d'edition

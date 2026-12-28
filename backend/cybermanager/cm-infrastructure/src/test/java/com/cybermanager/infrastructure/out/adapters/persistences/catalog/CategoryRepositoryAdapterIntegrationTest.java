@@ -27,7 +27,7 @@ class CategoryRepositoryAdapterIntegrationTest extends AbstractCybermanagerJpaTe
         assertTrue(found.isPresent());
         assertEquals(category.id(), found.get().id());
         assertEquals(1, result.size());
-        assertEquals("Boissons", result.get(0).name());
+        assertEquals("Boissons", result.getFirst().name());
         assertTrue(adapter.existsByNameIgnoreCase("boissons"));
     }
 

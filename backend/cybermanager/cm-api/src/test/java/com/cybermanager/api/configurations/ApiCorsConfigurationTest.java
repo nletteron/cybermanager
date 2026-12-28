@@ -4,8 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ApiCorsConfigurationTest {
 
@@ -20,7 +19,9 @@ class ApiCorsConfigurationTest {
             throw new AssertionError("Preflight should be handled by CorsFilter");
         });
         assertEquals(200, response.getStatus());
-        assertTrue(response.getHeader("Access-Control-Allow-Methods").contains("PATCH"));
+        String allowedMethods = response.getHeader("Access-Control-Allow-Methods");
+        assertNotNull(allowedMethods);
+        assertTrue(allowedMethods.contains("PATCH"));
     }
 
 }

@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import type { Customer, CustomerDetails, CustomerPurchase } from '../models/customer.models';
 import { CustomersApiService } from '../services/customers-api.service';
 import type { Product } from '../../products/models/product.models';
@@ -15,7 +16,7 @@ import { SubscriptionOffersApiService } from '../../subscriptions/services/subsc
 
 @Component({
   selector: 'app-customers-page',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ResultMessageDirective],
   template: `
     <section class="page">
       <header class="hero">
@@ -33,8 +34,8 @@ import { SubscriptionOffersApiService } from '../../subscriptions/services/subsc
         <p class="lede">Les clients journaliers et abonnes crees depuis l'ecran sessions apparaissent ici. Cette page permet aussi de creer des clients et des abonnes.</p>
       </header>
 
-      <p class="error" *ngIf="error()">{{ error() }}</p>
-      <p class="muted" *ngIf="notice()">{{ notice() }}</p>
+      <ng-container [appResultMessage]="error()" />
+      <ng-container [appResultMessage]="notice()" resultKind="success" />
 
       <div class="filters-grid collapsible" [class.is-collapsed]="!showFilters()" [formGroup]="filters">
         <label class="field">

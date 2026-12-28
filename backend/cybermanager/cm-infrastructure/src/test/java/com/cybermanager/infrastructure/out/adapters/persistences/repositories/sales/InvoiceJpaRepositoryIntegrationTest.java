@@ -19,12 +19,12 @@ class InvoiceJpaRepositoryIntegrationTest extends AbstractCybermanagerJpaTest {
 
     @Test
     void shouldPersistAndFindInvoice() {
-        InvoiceJpaEntity entity = invoice("INV-001");
+        InvoiceJpaEntity entity = invoice();
 
         repository.save(entity);
 
         assertTrue(repository.findById(entity.id).isPresent());
-        assertEquals("INV-001", repository.findAll().get(0).invoiceNumber);
+        assertEquals("INV-001", repository.findAll().getFirst().invoiceNumber);
     }
 
     @Test
@@ -32,10 +32,10 @@ class InvoiceJpaRepositoryIntegrationTest extends AbstractCybermanagerJpaTest {
         assertTrue(repository.findById(UUID.randomUUID()).isEmpty());
     }
 
-    private InvoiceJpaEntity invoice(String number) {
+    private InvoiceJpaEntity invoice() {
         InvoiceJpaEntity entity = new InvoiceJpaEntity();
         entity.id = UUID.randomUUID();
-        entity.invoiceNumber = number;
+        entity.invoiceNumber = "INV-001";
         entity.customerName = "Alice";
         entity.issuedAt = LocalDateTime.now();
         entity.status = "ISSUED";

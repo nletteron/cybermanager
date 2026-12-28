@@ -1,5 +1,6 @@
 package com.cybermanager.domain.businessobjects.session;
 
+import com.cybermanager.domain.valueobjects.sales.ConnectionPrice;
 import com.cybermanager.domain.valueobjects.customer.CustomerId;
 import com.cybermanager.domain.valueobjects.session.SessionId;
 import com.cybermanager.domain.valueobjects.shared.Money;
@@ -18,8 +19,17 @@ public record CafeSession(
         boolean paid,
         int pausedSeconds,
         int consumedSeconds,
-        Money calculatedPrice
+        Money calculatedPrice,
+        Money connectionVatAmount,
+        LocalDateTime paidAt
 ) {
+
+    public CafeSession(SessionId id, CustomerId customerId, String workstation, LocalDateTime startedAt,
+                       LocalDateTime endedAt, LocalDateTime pausedAt, boolean paid, int pausedSeconds,
+                       int consumedSeconds, Money calculatedPrice) {
+        this(id, customerId, workstation, startedAt, endedAt, pausedAt, paid, pausedSeconds, consumedSeconds,
+                calculatedPrice, null, null);
+    }
 
     public CafeSession {
         Objects.requireNonNull(id, "id is required");
@@ -62,11 +72,25 @@ public record CafeSession(
         return new CafeSession(id, customerId, workstation, startedAt, endedAt, null, paid, pausedSecondsUntil(endedAt), consumedSecondsUntil(endedAt), calculatedPrice);
     }
 
+    public CafeSession stop(LocalDateTime endedAt, ConnectionPrice price) {
+        return new CafeSession(id, customerId, workstation, startedAt, endedAt, null, false,
+                pausedSecondsUntil(endedAt), consumedSecondsUntil(endedAt), price.grossPrice(), price.vatAmount(), null);
+    }
+
     public CafeSession markPaid() {
         if (!paid && endedAt == null) {
             throw new IllegalStateException("Cannot mark an active session as paid");
         }
-        return new CafeSession(id, customerId, workstation, startedAt, endedAt, null, true, pausedSeconds, consumedSeconds, calculatedPrice);
+        return new CafeSession(id, customerId, workstation, startedAt, endedAt, null, true, pausedSeconds,
+                consumedSeconds, calculatedPrice, connectionVatAmount, paidAt);
+    }
+
+    public CafeSession settle(Money price, Money vatAmount, LocalDateTime settledAt) {
+        if (active() || paid) {
+            throw new IllegalStateException("Only a stopped unpaid session can be settled");
+        }
+        return new CafeSession(id, customerId, workstation, startedAt, endedAt, null, true,
+                pausedSecondsUntil(endedAt), consumedSecondsUntil(endedAt), price, vatAmount, Objects.requireNonNull(settledAt));
     }
 
     public boolean active() {

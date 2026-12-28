@@ -26,7 +26,7 @@ class UserRepositoryAdapterIntegrationTest extends AbstractCybermanagerJpaTest {
         adapter.deleteById(disabled.id());
 
         assertEquals(1, activeUsers.size());
-        assertEquals(active.id(), activeUsers.get(0).id());
+        assertEquals(active.id(), activeUsers.getFirst().id());
         assertTrue(adapter.findById(active.id()).isPresent());
         assertTrue(adapter.findById(disabled.id()).isEmpty());
         assertTrue(adapter.existsByEmail(active.email()));

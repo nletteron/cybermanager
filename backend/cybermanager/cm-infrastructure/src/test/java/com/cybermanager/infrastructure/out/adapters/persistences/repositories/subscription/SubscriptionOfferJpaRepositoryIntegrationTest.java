@@ -28,7 +28,7 @@ class SubscriptionOfferJpaRepositoryIntegrationTest extends AbstractCybermanager
         repository.save(entity);
 
         assertTrue(repository.findById(entity.id).isPresent());
-        assertEquals("Forfait 2h", repository.findAll().get(0).name);
+        assertEquals("Forfait 2h", repository.findAll().getFirst().name);
     }
 
     @Test

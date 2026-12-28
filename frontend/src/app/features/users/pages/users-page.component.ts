@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import { CmButtonComponent, CmInputComponent, CmSelectComponent } from '../../../shared/components/design-system';
 import type { UserResponse } from '../models/user.models';
 import { UserFormComponent } from '../components/user-form.component';
@@ -11,7 +12,7 @@ import { UsersApiService } from '../services/users-api.service';
 
 @Component({
   selector: 'app-users-page',
-  imports: [CommonModule, ReactiveFormsModule, UsersTableComponent, UserFormComponent, CmButtonComponent, CmInputComponent, CmSelectComponent],
+  imports: [CommonModule, ReactiveFormsModule, UsersTableComponent, UserFormComponent, CmButtonComponent, CmInputComponent, CmSelectComponent, ResultMessageDirective],
   template: `
     <section class="page crud-page users-page">
       <header class="hero">
@@ -21,7 +22,7 @@ import { UsersApiService } from '../services/users-api.service';
         </div>
       </header>
 
-      <p class="error" *ngIf="error()">{{ error() }}</p>
+      <ng-container [appResultMessage]="error()" />
 
       <div class="toolbar crud-toolbar">
         <div class="section-title-group">

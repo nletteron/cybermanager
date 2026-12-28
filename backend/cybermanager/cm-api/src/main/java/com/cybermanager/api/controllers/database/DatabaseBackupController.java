@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -71,12 +72,15 @@ public class DatabaseBackupController {
             @RequestParam("file") MultipartFile file
     ) throws IOException {
         var actor = ApiSupport.actor(authorization, tokenReader);
-        var dump = uploadUseCase.execute(databaseBackupApiMapper.toUploadDatabaseDumpCommand(
-                actor.email(),
-                actor.roles(),
-                file.getOriginalFilename(),
-                file.getInputStream()
-        ));
+        DatabaseDumpView dump;
+        try (InputStream content = file.getInputStream()) {
+            dump = uploadUseCase.execute(databaseBackupApiMapper.toUploadDatabaseDumpCommand(
+                    actor.email(),
+                    actor.roles(),
+                    file.getOriginalFilename(),
+                    content
+            ));
+        }
         return ResponseEntity.ok(toResponse(dump));
     }
 

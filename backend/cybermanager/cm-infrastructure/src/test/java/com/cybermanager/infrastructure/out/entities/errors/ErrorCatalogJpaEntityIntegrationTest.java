@@ -19,7 +19,7 @@ class ErrorCatalogJpaEntityIntegrationTest extends AbstractCybermanagerJpaTest {
 
     @Test
     void shouldPersistErrorCatalogEntity() {
-        ErrorCatalogJpaEntity entity = error("CUSTOMER_NOT_FOUND", "CM-BUS-0008");
+        ErrorCatalogJpaEntity entity = error("CUSTOMER_NOT_FOUND");
 
         repository.saveAndFlush(entity);
 
@@ -31,16 +31,16 @@ class ErrorCatalogJpaEntityIntegrationTest extends AbstractCybermanagerJpaTest {
 
     @Test
     void shouldRejectErrorWithoutDomainCode() {
-        ErrorCatalogJpaEntity entity = error(null, "CM-BUS-0008");
+        ErrorCatalogJpaEntity entity = error(null);
 
         assertThrows(DataIntegrityViolationException.class, () -> repository.saveAndFlush(entity));
     }
 
-    private ErrorCatalogJpaEntity error(String domainCode, String errorCode) {
+    private ErrorCatalogJpaEntity error(String domainCode) {
         ErrorCatalogJpaEntity entity = new ErrorCatalogJpaEntity();
         entity.setId(UUID.randomUUID());
         entity.setDomainCode(domainCode);
-        entity.setErrorCode(errorCode);
+        entity.setErrorCode("CM-BUS-0008");
         entity.setType(ErrorCatalogTypeJpa.BUSINESS);
         entity.setMessage("Customer not found");
         entity.setHttpStatus(404);

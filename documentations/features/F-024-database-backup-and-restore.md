@@ -72,6 +72,7 @@ Exporter la base, importer des dumps, consulter les dumps disponibles et restaur
 - bouton `Importer un dump`
 - liste des dumps disponibles avec selection
 - action `Restaurer le dump selectionne`
+- Les résultats d'export, d'import et de restauration s'affichent dans la [zone partagée en haut à droite](F-019-frontend-crud-filter-and-panel-standardization.md). La restauration exige toujours une confirmation avant de démarrer.
 
 ## Variables d'environnement
 
@@ -92,5 +93,7 @@ Exporter la base, importer des dumps, consulter les dumps disponibles et restaur
 - aucun chemin arbitraire ne peut etre lu ou restaure
 
 ## Verification technique
+
+Le controller ferme le flux multipart apres l'import, y compris en cas d'echec. `DatabaseBackupControllerTest` couvre ces deux chemins ; le use case emprunte le flux fourni par l'appelant.
 
 Les tests de l'adapter et de l'execution Docker couvrent les chemins internes, les noms invalides, les imports vides, le streaming, les echecs de processus, les diagnostics et les delais. Le test reel Docker est optionnel : definir `CM_TEST_BACKUP_CONTAINER=cybermanager-db`, puis lancer `PostgreSqlDatabaseBackupAdapterIntegrationTest` via Maven. Il exporte la base dans un sous-repertoire de verification du conteneur, valide l'archive avec `pg_restore --list`, puis verifie liste, import et telechargement avant de nettoyer ses fichiers. Aucune restauration sur la base courante n'est executee.

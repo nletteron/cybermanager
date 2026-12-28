@@ -1,3 +1,8 @@
+---
+name: backend-feature
+description: Implémenter ou faire évoluer une fonctionnalité Java et Spring Boot de CyberManager dans ses couches DDD, du domaine à l'API REST.
+---
+
 # Skill: backend-feature
 
 ## Purpose
@@ -32,6 +37,7 @@ Utiliser cette skill lorsqu'une feature impacte uniquement ou principalement le 
     - points de journalisation utiles sur les entrees API, erreurs et traitements complexes
 
 2. Identifier le bounded context concerne.
+    - Pour un flux qui enregistre, consulte ou exporte de la TVA, lire [F-027](../../../documentations/features/F-027-vat-report.md) et les règles de tarification concernées. Réutiliser `VatRate` pour le calcul sur le montant d'achat et `ConnectionPricingRule` pour la ventilation des paliers par taux.
 
 3. Creer ou completer la couche domain :
     - entities
@@ -47,6 +53,8 @@ Utiliser cette skill lorsqu'une feature impacte uniquement ou principalement le 
     - ports
     - packages attendus : `com.cybermanager.application.views.<bounded-context>`, `usecases`, `services`, `ports`
     - les commands et queries vivent dans le module domain sous `domain.commands.<bounded-context>` et `domain.queries.<bounded-context>`
+    - Pour un export fondé sur une vue filtrée, réutiliser le cas d'usage de consultation et ses critères. Le rendu peut présenter les mêmes données sans réimplémenter le calcul des lignes ou des totaux.
+    - Lorsqu'un écran et un rapport lisent les mêmes achats, réutiliser les règles de sélection par date et de lecture des montants historiques. Conserver la distinction entre un montant enregistré à zéro, un montant reconstitué et une valeur absente dans les vues et les DTO.
 
 5. Creer ou completer la couche infrastructure :
     - entities JPA
@@ -69,6 +77,8 @@ Utiliser cette skill lorsqu'une feature impacte uniquement ou principalement le 
     - ne pas renvoyer les erreurs metier attendues via `IllegalArgumentException` si elles doivent etre comprises par le frontend
     - preferer une exception metier explicite avec un `code` stable, un `message` lisible et un type parmi `VALIDATION`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`
     - centraliser la traduction HTTP dans `ApiExceptionHandler`
+    - Vérifier qu'un paramètre de requête de type invalide, par exemple une date ou une valeur d'enum, suit le contrat d'erreur HTTP 400.
+    - Pour un filtre portant sur des journées inclusives, interroger les horodatages à partir du début de la première journée et jusqu'au début exclusif du jour suivant la dernière. Vérifier le sens d'une borne seule pour chaque endpoint.
     - retourner un payload d'erreur coherent : `code`, `message`, `status`, `timestamp`
     - reserver les erreurs techniques non prevues au fallback `500 INTERNAL_ERROR`
     - s'assurer que les erreurs de domaine apparaissent en log avec le contexte fonctionnel utile

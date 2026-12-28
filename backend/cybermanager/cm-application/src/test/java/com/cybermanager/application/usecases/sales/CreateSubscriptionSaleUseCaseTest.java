@@ -32,7 +32,7 @@ class CreateSubscriptionSaleUseCaseTest {
         UUID customerUuid = UUID.randomUUID();
         UUID offerUuid = UUID.randomUUID();
         Customer customer = new Customer(new CustomerId(customerUuid), "Yanis", CustomerType.SUBSCRIBER, CustomerStatus.ACTIVE, 60);
-        SubscriptionOffer offer = new SubscriptionOffer(new SubscriptionOfferId(offerUuid), "Forfait 5h", Money.of("12.00"), 300, SubscriptionOfferStatus.ACTIVE);
+        SubscriptionOffer offer = new SubscriptionOffer(new SubscriptionOfferId(offerUuid), "Forfait 5h", Money.of("12.00"), 300, SubscriptionOfferStatus.ACTIVE, new BigDecimal("20"));
 
         when(support.offerRepository.findById(new SubscriptionOfferId(offerUuid))).thenReturn(Optional.of(offer));
         when(support.customerRepository.findById(new CustomerId(customerUuid))).thenReturn(Optional.of(customer));
@@ -43,6 +43,7 @@ class CreateSubscriptionSaleUseCaseTest {
 
         assertEquals(new BigDecimal("24.00"), result.totalAmount());
         assertEquals(2, result.lines().getFirst().quantity());
+        verify(support.saleRepository).save(argThat(saved -> saved.lines().getFirst().vatAmount().equals(Money.of("4.80"))));
         verify(support.customerRepository).save(argThat(saved -> saved.remainingMinutes() == 660));
     }
 

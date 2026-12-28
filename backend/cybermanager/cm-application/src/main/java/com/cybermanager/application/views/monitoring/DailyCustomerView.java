@@ -12,7 +12,9 @@ public record DailyCustomerView(
         BigDecimal purchasesTotal,
         BigDecimal debtTotal,
         BigDecimal collectedTotal,
-        String sessionState
+        String sessionState,
+        BigDecimal vatTotal,
+        long missingVatCount
 ) {
 
 }

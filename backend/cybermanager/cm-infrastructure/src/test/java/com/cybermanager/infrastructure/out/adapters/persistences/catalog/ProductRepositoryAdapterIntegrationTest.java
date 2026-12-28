@@ -31,7 +31,7 @@ class ProductRepositoryAdapterIntegrationTest extends AbstractCybermanagerJpaTes
         assertTrue(found.isPresent());
         assertEquals(category.id(), found.get().categoryId());
         assertEquals(1, active.size());
-        assertEquals("Chips", active.get(0).name());
+        assertEquals("Chips", active.getFirst().name());
     }
 
     @Test

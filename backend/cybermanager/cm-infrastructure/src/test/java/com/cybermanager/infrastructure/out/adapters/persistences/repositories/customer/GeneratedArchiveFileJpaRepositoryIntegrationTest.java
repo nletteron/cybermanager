@@ -21,7 +21,7 @@ class GeneratedArchiveFileJpaRepositoryIntegrationTest extends AbstractCybermana
         repository.save(file("old.pdf", LocalDateTime.parse("2026-08-10T09:00:00")));
         repository.save(file("new.pdf", LocalDateTime.parse("2026-08-11T09:00:00")));
 
-        assertEquals("new.pdf", repository.findAllByOrderByGeneratedAtDesc().get(0).fileName);
+        assertEquals("new.pdf", repository.findAllByOrderByGeneratedAtDesc().getFirst().fileName);
     }
 
     @Test

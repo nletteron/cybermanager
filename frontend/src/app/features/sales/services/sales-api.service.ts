@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-import type { ConnectionPricing, Sale } from '../models/sales.models';
+import type { ConnectionPricing, ConnectionPricingUpdate, Sale } from '../models/sales.models';
 
 @Injectable({ providedIn: 'root' })
 export class SalesApiService {
@@ -19,5 +19,5 @@ export class SalesApiService {
   deleteSubscriptionSale(saleId: string) { return this.http.delete<void>(`${this.baseUrl}/sales/${saleId}/subscription-session`); }
   connectionSale(payload: { customerId: string; sessionId?: string | null; minutes: number; createDebt: boolean }) { return this.http.post<Sale>(`${this.baseUrl}/sales/connection-time`, payload); }
   pricing() { return this.http.get<ConnectionPricing>(`${this.baseUrl}/pricing/connection-time`); }
-  updatePricing(payload: { tiers: { hours: number; minutes: number; price: number }[] }) { return this.http.put<ConnectionPricing>(`${this.baseUrl}/pricing/connection-time`, payload); }
+  updatePricing(payload: ConnectionPricingUpdate) { return this.http.put<ConnectionPricing>(`${this.baseUrl}/pricing/connection-time`, payload); }
 }

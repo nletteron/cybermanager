@@ -41,15 +41,6 @@ public final class ContractTestSupport {
         }
     }
 
-    public static <E extends Enum<E>> void assertEnumContract(Class<E> type) {
-        E[] constants = type.getEnumConstants();
-        Assertions.assertNotNull(constants);
-        Assertions.assertTrue(constants.length > 0);
-        for (E constant : constants) {
-            Assertions.assertEquals(constant, Enum.valueOf(type, constant.name()));
-        }
-    }
-
     private static Object invokeAccessor(RecordComponent component, Object instance) {
         Object result;
         try {
@@ -143,7 +134,7 @@ public final class ContractTestSupport {
                     constructor.setAccessible(true);
                     result = constructor.newInstance(values);
                 } catch (ReflectiveOperationException | IllegalArgumentException exception) {
-                    result = null;
+                    // Try the next constructor; result remains null.
                 }
             }
         }

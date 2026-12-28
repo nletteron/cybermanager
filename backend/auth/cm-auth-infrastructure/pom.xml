@@ -12,6 +12,11 @@
 
     <artifactId>cm-auth-infrastructure</artifactId>
 
+    <properties>
+        <!-- Start Mockito with the test JVM instead of attaching an agent dynamically on Java 21. -->
+        <mockito.agent>-javaagent:${org.mockito:mockito-core:jar}</mockito.agent>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>com.cybermanager</groupId>
