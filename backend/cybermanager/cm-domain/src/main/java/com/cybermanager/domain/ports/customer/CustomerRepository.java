@@ -13,6 +13,8 @@ public interface CustomerRepository {
 
     Optional<Customer> findById(CustomerId customerId);
 
+    List<Customer> findByIds(List<CustomerId> customerIds);
+
     void deleteByIds(List<CustomerId> customerIds);
 
     List<Customer> search(String term, CustomerType type);

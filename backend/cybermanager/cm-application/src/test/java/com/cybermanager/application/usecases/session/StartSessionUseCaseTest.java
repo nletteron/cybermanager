@@ -1,8 +1,6 @@
 package com.cybermanager.application.usecases.session;
 
 import com.cybermanager.application.ApplicationClassContractAssertions;
-import com.cybermanager.application.services.sales.InvoiceNumberGenerator;
-import com.cybermanager.application.services.sales.InvoicePdfRenderer;
 import com.cybermanager.domain.businessobjects.customer.Customer;
 import com.cybermanager.domain.businessobjects.sales.ConnectionPricingRule;
 import com.cybermanager.domain.businessobjects.session.CafeSession;
@@ -12,7 +10,6 @@ import com.cybermanager.domain.exceptions.DomainException;
 import com.cybermanager.domain.ports.customer.CustomerRepository;
 import com.cybermanager.domain.ports.customer.DebtRepository;
 import com.cybermanager.domain.ports.sales.ConnectionPricingRepository;
-import com.cybermanager.domain.ports.sales.InvoiceRepository;
 import com.cybermanager.domain.ports.sales.SaleRepository;
 import com.cybermanager.domain.ports.session.CafeSessionRepository;
 import com.cybermanager.domain.ports.subscription.SubscriptionOfferRepository;
@@ -27,7 +24,6 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class StartSessionUseCaseTest {
@@ -83,8 +79,7 @@ class StartSessionUseCaseTest {
     }
 
     private StartSessionUseCase useCase() {
-        return new StartSessionUseCase(sessions, customers, pricing, mock(DebtRepository.class), mock(SaleRepository.class),
-                mock(SubscriptionOfferRepository.class), mock(InvoiceRepository.class), mock(InvoicePdfRenderer.class), mock(InvoiceNumberGenerator.class));
+        return new StartSessionUseCase(sessions, customers, pricing, mock(DebtRepository.class), mock(SaleRepository.class), mock(SubscriptionOfferRepository.class));
     }
 
 }

@@ -1,3 +1,8 @@
+---
+name: frontend-design-system
+description: Construire les interfaces Angular CyberManager avec les composants et styles partagés. À utiliser pour les mises en page responsives, filtres, tableaux, fenêtres et notifications de résultat.
+---
+
 # Skill: frontend-design-system
 
 ## Purpose
@@ -49,6 +54,12 @@ Utiliser cette skill lorsqu'une demande frontend implique :
 - si l'application est rendue dans un shell borne, confiner le scroll dans les panneaux internes
 - eviter le debordement vertical global du document
 
+### Responsive desktop
+
+- Prendre le Full HD (1920 × 1080) comme référence pour la présentation desktop. Sur les écrans de résolution supérieure, conserver la même hiérarchie visuelle, le même nombre et ordre de colonnes de mise en page, le placement des panneaux et des actions ainsi que la densité des contrôles.
+- Adapter progressivement la largeur et la hauteur des conteneurs avec les styles partagés. Garder la typographie, les contrôles et les espacements à des tailles lisibles et bornées. L'espace supplémentaire peut afficher davantage de lignes dans une liste.
+- Réserver les changements de disposition aux espaces plus contraints. Définir les points de rupture selon l'espace disponible dans le viewport ou le conteneur en pixels CSS, y compris lorsque la fenêtre est réduite ou que le zoom change.
+
 ### CRUD Lists
 
 - placer le bouton `Filtres` avec icone dans le bandeau d'actions sous le titre de page
@@ -75,7 +86,7 @@ Utiliser cette skill lorsqu'une demande frontend implique :
 
 - grouper les champs dans une grille compacte
 - aligner labels et controles pour une saisie rapide
-- afficher les erreurs pres du champ ou dans un bloc erreur proche de l'action
+- afficher les erreurs de saisie près du champ concerné. Publier les erreurs qui résultent d'une opération dans la zone de notifications partagée.
 - desactiver les actions impossibles pendant chargement ou validation
 - ne pas masquer l'action de sauvegarde dans une zone secondaire difficile a trouver
 - ne pas melanger formulaire de creation et detail readonly sans separation visuelle claire
@@ -97,6 +108,13 @@ Utiliser cette skill lorsqu'une demande frontend implique :
 - rendre la fermeture explicite et garder l'action principale visible
 - eviter les modales pour des formulaires longs si un panneau ou une page dediee convient mieux
 
+### Notifications de résultat
+
+- Afficher les confirmations et erreurs d'opération en haut à droite du viewport, à hauteur du titre, y compris sur l'écran de connexion et par-dessus les fenêtres ouvertes.
+- Réutiliser `app-result-messages`, monté à la racine Angular. La zone reste hors du flux de mise en page. Chaque message peut être fermé et la largeur s'adapte au viewport.
+- Conserver les rôles `status` pour les confirmations et `alert` pour les erreurs. La zone fixe laisse les contrôles sous-jacents utilisables autour des messages.
+- En vérification desktop et mobile, comparer la position du titre et des éléments interactifs avant l'affichage du résultat, pendant son affichage et après sa fermeture.
+
 ### Tables And Dense Lists
 
 - utiliser un conteneur scrollable dedie (`table-shell`) pour les tables larges
@@ -117,7 +135,6 @@ Utiliser cette skill lorsqu'une demande frontend implique :
 - ne pas imbriquer des cartes dans des cartes
 - ne pas creer de decorations abstraites inutiles : orbes, blobs, fonds purement decoratifs
 - eviter les palettes dominees par une seule famille de couleur
-- verifier mobile et desktop avant de livrer une refonte visuelle
 
 ## Generic CSS Patterns
 
@@ -378,5 +395,6 @@ button:disabled,
 - CSS generique dans `styles.css` uniquement si reutilisable
 - CSS specifique dans `*.component.css`
 - aucun debordement vertical global
+- Pour une création ou une refonte visuelle, comparer la même vue dans le navigateur à 1920 × 1080, 2560 × 1440 et 3840 × 2160 pixels CSS. Vérifier la stabilité de la composition desktop, la lisibilité et l'accès aux actions. Vérifier aussi l'adaptation en fenêtre réduite et sur mobile.
 - aucun texte ou bouton qui deborde sur mobile
 - aucun warning de budget Angular sur les styles de composant

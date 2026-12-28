@@ -1,11 +1,13 @@
 package com.cybermanager.domain.businessobjects.sales;
 
 import com.cybermanager.domain.valueobjects.sales.ConnectionPricingTier;
+import com.cybermanager.domain.valueobjects.sales.ConnectionPrice;
 import com.cybermanager.domain.valueobjects.shared.Money;
+import com.cybermanager.domain.valueobjects.shared.VatRate;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 
@@ -25,6 +27,10 @@ public record ConnectionPricingRule(List<ConnectionPricingTier> tiers) {
     }
 
     public Money priceForMinutes(int minutes) {
+        return quoteForMinutes(minutes).grossPrice();
+    }
+
+    public ConnectionPrice quoteForMinutes(int minutes) {
         if (minutes <= 0) {
             throw new IllegalArgumentException("Minutes must be positive");
         }
@@ -32,41 +38,59 @@ public record ConnectionPricingRule(List<ConnectionPricingTier> tiers) {
             throw new IllegalStateException("Connection pricing grid is not configured");
         }
 
-        int maxDuration = tiers.get(tiers.size() - 1).durationMinutes();
-        int limit = minutes + maxDuration;
-        List<BigDecimal> prices = new ArrayList<>(limit + 1);
-        for (int current = 0; current <= limit; current++) {
-            prices.add(null);
-        }
-        prices.set(0, BigDecimal.ZERO);
+        var prices = new BigDecimal[minutes + 1];
+        var selectedTiers = new ConnectionPricingTier[minutes + 1];
+        var tierCounts = new int[minutes + 1];
+        prices[0] = BigDecimal.ZERO;
 
-        for (int coveredMinutes = 1; coveredMinutes <= limit; coveredMinutes++) {
-            BigDecimal bestPrice = null;
+        for (int coveredMinutes = 1; coveredMinutes <= minutes; coveredMinutes++) {
             for (ConnectionPricingTier tier : tiers) {
                 int previousMinutes = Math.max(0, coveredMinutes - tier.durationMinutes());
-                BigDecimal previousPrice = prices.get(previousMinutes);
-                if (previousPrice == null) {
-                    continue;
-                }
-                BigDecimal candidate = previousPrice.add(tier.price().amount());
-                if (bestPrice == null || candidate.compareTo(bestPrice) < 0) {
-                    bestPrice = candidate;
+                BigDecimal candidate = prices[previousMinutes].add(tier.price().amount());
+                int candidateTierCount = tierCounts[previousMinutes] + 1;
+                int comparison = prices[coveredMinutes] == null ? -1 : candidate.compareTo(prices[coveredMinutes]);
+                if (comparison < 0 || (comparison == 0 && candidateTierCount < tierCounts[coveredMinutes])) {
+                    prices[coveredMinutes] = candidate;
+                    selectedTiers[coveredMinutes] = tier;
+                    tierCounts[coveredMinutes] = candidateTierCount;
                 }
             }
-            prices.set(coveredMinutes, bestPrice);
         }
 
-        BigDecimal bestPrice = null;
-        for (int coveredMinutes = minutes; coveredMinutes <= limit; coveredMinutes++) {
-            BigDecimal candidate = prices.get(coveredMinutes);
-            if (candidate != null && (bestPrice == null || candidate.compareTo(bestPrice) < 0)) {
-                bestPrice = candidate;
+        return new ConnectionPrice(new Money(prices[minutes]), vatForCover(minutes, selectedTiers));
+    }
+
+    public Money vatForHistoricalPurchase(Money purchaseAmount, int minutes) {
+        var rates = tiers.stream().map(ConnectionPricingTier::vatRate).distinct().toList();
+        Money vat = null;
+        if (rates.size() == 1) {
+            vat = VatRate.appliedTo(purchaseAmount, rates.getFirst());
+        } else if (!tiers.isEmpty() && minutes > 0) {
+            var quote = quoteForMinutes(minutes);
+            if (purchaseAmount.equals(quote.grossPrice())) {
+                vat = quote.vatAmount();
             }
         }
-        if (bestPrice == null) {
-            throw new IllegalStateException("Unable to calculate pricing for duration");
+        return vat;
+    }
+
+    private Money vatForCover(int minutes, ConnectionPricingTier[] selectedTiers) {
+        var grossByRate = new HashMap<BigDecimal, Money>();
+        boolean missingRate = false;
+        int remaining = minutes;
+        while (remaining > 0) {
+            ConnectionPricingTier tier = selectedTiers[remaining];
+            if (tier.vatRate() == null) {
+                missingRate = true;
+            } else {
+                grossByRate.merge(tier.vatRate(), tier.price(), Money::add);
+            }
+            remaining -= tier.durationMinutes();
         }
-        return new Money(bestPrice);
+        Money vat = missingRate ? null : grossByRate.entrySet().stream()
+                .map(entry -> VatRate.appliedTo(entry.getValue(), entry.getKey()))
+                .reduce(Money.of("0"), Money::add);
+        return vat;
     }
 
 }

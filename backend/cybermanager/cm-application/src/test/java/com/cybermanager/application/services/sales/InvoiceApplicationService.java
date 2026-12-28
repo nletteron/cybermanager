@@ -4,7 +4,6 @@ import com.cybermanager.application.usecases.sales.GetInvoiceDetailUseCase;
 import com.cybermanager.application.usecases.sales.SearchInvoicesUseCase;
 import com.cybermanager.application.views.sales.InvoiceDetailView;
 import com.cybermanager.application.views.sales.InvoiceSummaryView;
-import com.cybermanager.domain.ports.customer.CustomerRepository;
 import com.cybermanager.domain.ports.sales.InvoiceRepository;
 import com.cybermanager.domain.queries.sales.GetInvoiceDetailQuery;
 import com.cybermanager.domain.queries.sales.SearchInvoicesQuery;
@@ -16,14 +15,9 @@ class InvoiceApplicationService {
     private final SearchInvoicesUseCase searchInvoicesUseCase;
     private final GetInvoiceDetailUseCase getInvoiceDetailUseCase;
 
-    InvoiceApplicationService(
-            InvoiceRepository invoiceRepository,
-            CustomerRepository customerRepository,
-            InvoicePdfRenderer invoicePdfRenderer,
-            InvoiceNumberGenerator invoiceNumberGenerator
-    ) {
-        this.searchInvoicesUseCase = new SearchInvoicesUseCase(invoiceRepository, customerRepository, invoicePdfRenderer, invoiceNumberGenerator);
-        this.getInvoiceDetailUseCase = new GetInvoiceDetailUseCase(invoiceRepository, customerRepository, invoicePdfRenderer, invoiceNumberGenerator);
+    InvoiceApplicationService(InvoiceRepository invoiceRepository) {
+        this.searchInvoicesUseCase = new SearchInvoicesUseCase(invoiceRepository);
+        this.getInvoiceDetailUseCase = new GetInvoiceDetailUseCase(invoiceRepository);
     }
 
     List<InvoiceSummaryView> execute(SearchInvoicesQuery query) {

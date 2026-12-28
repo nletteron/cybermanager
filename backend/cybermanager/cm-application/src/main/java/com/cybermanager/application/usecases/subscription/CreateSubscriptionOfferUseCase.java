@@ -22,12 +22,12 @@ public class CreateSubscriptionOfferUseCase {
 
     public SubscriptionOfferView execute(CreateSubscriptionOfferCommand command) {
         ActorSupport.requireAdmin(command.actorRoles());
-        return toView(repository.save(SubscriptionOffer.create(command.name(), new Money(command.price()), command.includedMinutes())));
+        return toView(repository.save(SubscriptionOffer.create(command.name(), new Money(command.price()), command.includedMinutes(), command.vatRate())));
     }
 
 
     private SubscriptionOfferView toView(SubscriptionOffer offer) {
-        return new SubscriptionOfferView(offer.id().value(), offer.name(), offer.price().amount(), offer.includedMinutes(), offer.status().name());
+        return new SubscriptionOfferView(offer.id().value(), offer.name(), offer.price().amount(), offer.includedMinutes(), offer.status().name(), offer.vatRate());
     }
 
 }

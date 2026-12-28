@@ -4,7 +4,7 @@ x-logging: &logging
   driver: json-file
   options:
     max-size: "10m"
-    max-file: "3"
+    max-file: "30"
 
 x-backend-environment: &backend-environment
   CM_DB_MODE: flyway
@@ -18,7 +18,7 @@ x-backend-environment: &backend-environment
 
 services:
   cybermanager-db:
-    image: ${CM_IMAGE_PREFIX:-cybermanager}-db:${CM_IMAGE_TAG:?Set CM_IMAGE_TAG}
+    image: "${CM_IMAGE_PREFIX:-cybermanager}-db:${CM_IMAGE_TAG:?CM_IMAGE_TAG_required}"
     build:
       context: ../database
       dockerfile: ../prod/database/Dockerfile
@@ -39,7 +39,7 @@ services:
     logging: *logging
 
   cybermanager-auth:
-    image: ${CM_IMAGE_PREFIX:-cybermanager}-auth:${CM_IMAGE_TAG:?Set CM_IMAGE_TAG}
+    image: "${CM_IMAGE_PREFIX:-cybermanager}-auth:${CM_IMAGE_TAG:?CM_IMAGE_TAG_required}"
     build:
       context: ../..
       dockerfile: configuration/prod/auth/Dockerfile
@@ -65,7 +65,7 @@ services:
     logging: *logging
 
   cybermanager-api:
-    image: ${CM_IMAGE_PREFIX:-cybermanager}-api:${CM_IMAGE_TAG:?Set CM_IMAGE_TAG}
+    image: "${CM_IMAGE_PREFIX:-cybermanager}-api:${CM_IMAGE_TAG:?CM_IMAGE_TAG_required}"
     build:
       context: ../..
       dockerfile: configuration/prod/cybermanager/Dockerfile
@@ -102,7 +102,7 @@ services:
     logging: *logging
 
   cybermanager-front:
-    image: ${CM_IMAGE_PREFIX:-cybermanager}-front:${CM_IMAGE_TAG:?Set CM_IMAGE_TAG}
+    image: "${CM_IMAGE_PREFIX:-cybermanager}-front:${CM_IMAGE_TAG:?CM_IMAGE_TAG_required}"
     build:
       context: ../..
       dockerfile: configuration/prod/frontend/Dockerfile

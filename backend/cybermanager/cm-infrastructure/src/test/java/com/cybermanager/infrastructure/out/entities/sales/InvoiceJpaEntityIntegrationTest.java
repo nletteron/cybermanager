@@ -34,7 +34,7 @@ class InvoiceJpaEntityIntegrationTest extends AbstractCybermanagerJpaTest {
         InvoiceJpaEntity saved = repository.findById(invoice.id).orElseThrow();
         assertEquals("INV-001", saved.invoiceNumber);
         assertEquals(1, saved.lines.size());
-        assertEquals("Connexion", saved.lines.get(0).label);
+        assertEquals("Connexion", saved.lines.getFirst().label);
     }
 
     private InvoiceJpaEntity invoice() {

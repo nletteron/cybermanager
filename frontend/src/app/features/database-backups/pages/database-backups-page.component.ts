@@ -2,12 +2,13 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import type { DatabaseDump } from '../models/database-backup.models';
 import { DatabaseBackupsApiService } from '../services/database-backups-api.service';
 
 @Component({
   selector: 'app-database-backups-page',
-  imports: [CommonModule],
+  imports: [CommonModule, ResultMessageDirective],
   templateUrl: './database-backups-page.component.html',
   styleUrl: './database-backups-page.component.css',
 })

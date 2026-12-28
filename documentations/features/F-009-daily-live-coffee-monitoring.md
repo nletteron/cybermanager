@@ -93,12 +93,12 @@ Afficher une vue operationnelle de la journee avec les clients en cours et les c
 - customer-day-detail-drawer
 
 ### Navigation et comportements UI
-- la liste des clients du jour se charge a l'ouverture de l'ecran
+- Le Dashboard charge les données de la journée à l'ouverture. Les totaux restent visibles et la liste se déplie avec `Détail des clients`. La [fiche Dashboard](F-014-operational-monitoring-financial-summary.md) décrit le choix d'une période et le détail de TVA.
 - la selection d'un client ouvre son detail dans la meme navigation
-- l'ecran permet un rafraichissement explicite ou automatique des donnees du jour
+- Le panneau `Filtres` permet d'appliquer une autre période. Le détail client et le détail de TVA utilisent la période appliquée.
 - les informations de liste et de detail restent coherentes apres mise a jour
 - la vue doit mettre en avant les sessions actives et les clients encore credites en temps restant
-- les erreurs de consultation sont affichees dans l'ecran
+- Les erreurs de consultation s'affichent dans la [zone de notifications partagée](F-019-frontend-crud-filter-and-panel-standardization.md).
 - la colonne de detail a droite reste compacte et alignee en haut
 - les encarts financiers du cadre de gauche refletent la liste globale affichee et non seulement le detail selectionne
 

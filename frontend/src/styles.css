@@ -84,16 +84,6 @@ body {
   border-radius: 0.9rem;
 }
 
-.notice {
-  margin: 0;
-  color: #9a3412;
-  font-weight: 700;
-  background: #fff7ed;
-  border: 1px solid #fed7aa;
-  padding: 0.72rem 0.92rem;
-  border-radius: 0.9rem;
-}
-
 .page,
 .stack,
 .grid,

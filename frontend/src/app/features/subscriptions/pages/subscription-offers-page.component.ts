@@ -3,13 +3,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import { CmButtonComponent, CmInputComponent, CmSelectComponent } from '../../../shared/components/design-system';
 import type { SubscriptionOffer } from '../models/subscription-offer.models';
 import { SubscriptionOffersApiService } from '../services/subscription-offers-api.service';
 
 @Component({
   selector: 'app-subscription-offers-page',
-  imports: [CommonModule, ReactiveFormsModule, CmButtonComponent, CmInputComponent, CmSelectComponent],
+  imports: [CommonModule, ReactiveFormsModule, CmButtonComponent, CmInputComponent, CmSelectComponent, ResultMessageDirective],
   template: `
     <section class="page crud-page subscription-offers-page">
       <header class="hero">
@@ -19,7 +20,7 @@ import { SubscriptionOffersApiService } from '../services/subscription-offers-ap
         </div>
       </header>
 
-      <p class="error" *ngIf="error()">{{ error() }}</p>
+      <ng-container [appResultMessage]="error()" />
 
       <div class="toolbar crud-toolbar">
         <div class="section-title-group">
@@ -69,6 +70,7 @@ import { SubscriptionOffersApiService } from '../services/subscription-offers-ap
                   <th>Nom</th>
                   <th>Duree</th>
                   <th>Prix</th>
+                  <th>TVA</th>
                   <th>Statut</th>
                   <th></th>
                 </tr>
@@ -78,6 +80,7 @@ import { SubscriptionOffersApiService } from '../services/subscription-offers-ap
                   <td><strong>{{ item.name }}</strong></td>
                   <td class="muted">{{ item.includedMinutes }} min</td>
                   <td>{{ item.price | number:'1.2-2' }} EUR</td>
+                  <td>{{ item.vatRate == null ? 'Non renseignée' : (item.vatRate | number:'1.0-2') + ' %' }}</td>
                   <td>
                     <span class="status-badge" [class.active]="item.status === 'ACTIVE'" [class.inactive]="item.status === 'INACTIVE'">
                       {{ item.status === 'ACTIVE' ? 'Active' : 'Inactive' }}
@@ -87,7 +90,7 @@ import { SubscriptionOffersApiService } from '../services/subscription-offers-ap
                 </tr>
 
                 <tr *ngIf="paginatedOffers().length === 0">
-                  <td colspan="5" class="empty">Aucune offre pour ce filtre.</td>
+                  <td colspan="6" class="empty">Aucune offre pour ce filtre.</td>
                 </tr>
               </tbody>
             </table>
@@ -103,6 +106,8 @@ import { SubscriptionOffersApiService } from '../services/subscription-offers-ap
           <cm-input label="Nom" formControlName="name" placeholder="Nom de l'offre" />
 
           <cm-input label="Prix" formControlName="price" type="number" valueKind="number" step="0.01" min="0.01" placeholder="Prix" />
+
+          <cm-input label="TVA (%)" formControlName="vatRate" type="number" valueKind="number" min="0" max="100" step="0.01" />
 
           <cm-input label="Minutes incluses" formControlName="includedMinutes" type="number" valueKind="number" min="1" placeholder="Minutes incluses" />
 
@@ -135,6 +140,7 @@ export class SubscriptionOffersPageComponent {
   readonly form = this.fb.nonNullable.group({
     name: ['', Validators.required],
     price: [0, [Validators.required, Validators.min(0.01)]],
+    vatRate: this.fb.control<number | null>(null, [Validators.required, Validators.min(0), Validators.max(100), Validators.pattern(/^\d+(?:\.\d{1,2})?$/)]),
     includedMinutes: [60, [Validators.required, Validators.min(1)]],
   });
 
@@ -187,13 +193,13 @@ export class SubscriptionOffersPageComponent {
 
   edit(item: SubscriptionOffer): void {
     this.selected.set(item);
-    this.form.patchValue({ name: item.name, price: item.price, includedMinutes: item.includedMinutes });
+    this.form.patchValue({ name: item.name, price: item.price, includedMinutes: item.includedMinutes, vatRate: item.vatRate ?? null });
     this.isPanelOpen.set(true);
   }
 
   openCreatePanel(): void {
     this.selected.set(null);
-    this.form.reset({ name: '', price: 0, includedMinutes: 60 });
+    this.form.reset({ name: '', price: 0, includedMinutes: 60, vatRate: null });
     this.error.set('');
     this.isPanelOpen.set(true);
   }

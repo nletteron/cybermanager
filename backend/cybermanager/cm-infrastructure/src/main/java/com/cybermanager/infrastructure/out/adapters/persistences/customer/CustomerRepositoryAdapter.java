@@ -39,6 +39,13 @@ public class CustomerRepositoryAdapter implements CustomerRepository {
     }
 
     @Override
+    public List<Customer> findByIds(List<CustomerId> customerIds) {
+        return repository.findAllById(customerIds.stream().map(CustomerId::value).toList()).stream()
+                .map(this::toDomain)
+                .toList();
+    }
+
+    @Override
     public void deleteByIds(List<CustomerId> customerIds) {
         repository.deleteAllByIdInBatch(customerIds.stream().map(CustomerId::value).toList());
     }

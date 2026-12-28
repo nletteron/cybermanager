@@ -3,11 +3,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import { CompanyApiService } from '../services/company-api.service';
 
 @Component({
   selector: 'app-company-page',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ResultMessageDirective],
   templateUrl: './company-page.component.html',
   styleUrl: './company-page.component.css',
 })

@@ -5,12 +5,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { distinctUntilChanged } from 'rxjs';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import type { InvoiceDetail, InvoiceStatus, InvoiceSummary } from '../models/invoice.models';
 import { InvoicesApiService } from '../services/invoices-api.service';
 
 @Component({
   selector: 'app-invoices-page',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ResultMessageDirective],
   templateUrl: './invoices-page.component.html',
   styleUrl: './invoices-page.component.css',
 })

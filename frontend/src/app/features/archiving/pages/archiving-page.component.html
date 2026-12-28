@@ -12,8 +12,8 @@
     </div>
   </header>
 
-  <p class="error" *ngIf="error()">{{ error() }}</p>
-  <p class="success" *ngIf="success()">{{ success() }}</p>
+  <ng-container [appResultMessage]="error()" />
+  <ng-container [appResultMessage]="success()" resultKind="success" />
 
   <form class="filters-grid collapsible" [class.is-collapsed]="!showFilters()" [formGroup]="form">
     <label class="field">

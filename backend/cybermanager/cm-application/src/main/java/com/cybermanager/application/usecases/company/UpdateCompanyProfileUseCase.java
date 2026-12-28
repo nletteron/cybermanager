@@ -25,7 +25,7 @@ public class UpdateCompanyProfileUseCase {
     public CompanyProfileView execute(UpdateCompanyProfileCommand command) {
         CompanyProfile current = companyProfileRepository.findCurrent()
                 .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.COMPANY_PROFILE_NOT_FOUND, "Le profil entreprise est introuvable."));
-        String legalName = normalizeRequired(command.legalName(), BusinessErrorCode.COMPANY_LEGAL_NAME_REQUIRED, "Le nom de l entreprise est requis.");
+        String legalName = normalizeLegalName(command.legalName());
         LocalDateTime updatedAt = LocalDateTime.now();
         CompanyProfile saved = companyProfileRepository.save(current.update(
                 legalName,
@@ -43,10 +43,10 @@ public class UpdateCompanyProfileUseCase {
         return toView(saved);
     }
 
-    private String normalizeRequired(String value, BusinessErrorCode code, String message) {
+    private String normalizeLegalName(String value) {
         String normalized = normalize(value);
         if (normalized == null) {
-            throw new BusinessException(BusinessErrorType.VALIDATION, code, message);
+            throw new BusinessException(BusinessErrorType.VALIDATION, BusinessErrorCode.COMPANY_LEGAL_NAME_REQUIRED, "Le nom de l entreprise est requis.");
         }
         return normalized;
     }

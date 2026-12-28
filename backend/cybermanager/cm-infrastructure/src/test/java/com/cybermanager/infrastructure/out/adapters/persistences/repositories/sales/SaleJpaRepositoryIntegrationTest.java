@@ -33,6 +33,23 @@ class SaleJpaRepositoryIntegrationTest extends AbstractCybermanagerJpaTest {
     }
 
     @Test
+    void shouldIncludeTheStartAndExcludeTheNextDayAtMidnight() {
+        LocalDateTime start = LocalDateTime.parse("2026-08-12T00:00:00");
+        LocalDateTime endExclusive = start.plusDays(2);
+        UUID customerId = UUID.randomUUID();
+        var first = repository.save(sale(customerId, start));
+        var last = repository.save(sale(customerId, endExclusive.minusSeconds(1)));
+        repository.save(sale(customerId, start.minusSeconds(1)));
+        repository.save(sale(customerId, endExclusive));
+
+        var sales = repository.findBySoldAtGreaterThanEqualAndSoldAtLessThan(start, endExclusive);
+
+        assertEquals(2, sales.size());
+        assertTrue(sales.stream().anyMatch(sale -> sale.id.equals(first.id)));
+        assertTrue(sales.stream().anyMatch(sale -> sale.id.equals(last.id)));
+    }
+
+    @Test
     void shouldReturnEmptyWhenNoSaleMatches() {
         assertTrue(repository.findByCustomerIdOrderBySoldAtDesc(UUID.randomUUID()).isEmpty());
     }

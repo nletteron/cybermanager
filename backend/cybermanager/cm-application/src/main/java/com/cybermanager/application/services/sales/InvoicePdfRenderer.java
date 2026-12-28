@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.format.DateTimeFormatter;
-import java.util.Optional;
 
 @Service
 public class InvoicePdfRenderer {
@@ -36,10 +35,10 @@ public class InvoicePdfRenderer {
             try (PDPageContentStream content = new PDPageContentStream(document, page)) {
                 float y = 790;
                 y = writeHeader(content, invoice, y);
-                y = writeCompany(content, y, companyProfileRepository.findCurrent());
+                y = writeCompany(content, y);
                 y = writeCustomer(content, invoice, y - 10);
-                y = writeLines(content, invoice, y - 16);
-                writeTotal(content, invoice, 90);
+                writeLines(content, invoice, y - 16);
+                writeTotal(content, invoice);
             }
 
             document.save(output);
@@ -56,7 +55,8 @@ public class InvoicePdfRenderer {
         return y - 58;
     }
 
-    private float writeCompany(PDPageContentStream content, float y, Optional<CompanyProfile> company) throws IOException {
+    private float writeCompany(PDPageContentStream content, float y) throws IOException {
+        var company = companyProfileRepository.findCurrent();
         write(content, Standard14Fonts.FontName.HELVETICA_BOLD, 12, 40, y, "Entreprise");
         float result;
 
@@ -88,7 +88,7 @@ public class InvoicePdfRenderer {
         return y - 36;
     }
 
-    private float writeLines(PDPageContentStream content, Invoice invoice, float y) throws IOException {
+    private void writeLines(PDPageContentStream content, Invoice invoice, float y) throws IOException {
         write(content, Standard14Fonts.FontName.HELVETICA_BOLD, 11, 40, y, "Libelle");
         write(content, Standard14Fonts.FontName.HELVETICA_BOLD, 11, 300, y, "Qt");
         write(content, Standard14Fonts.FontName.HELVETICA_BOLD, 11, 360, y, "PU");
@@ -101,10 +101,10 @@ public class InvoicePdfRenderer {
             write(content, Standard14Fonts.FontName.HELVETICA, 10, 450, currentY, line.totalPrice().amount().toPlainString() + " EUR");
             currentY -= 15;
         }
-        return currentY;
     }
 
-    private void writeTotal(PDPageContentStream content, Invoice invoice, float y) throws IOException {
+    private void writeTotal(PDPageContentStream content, Invoice invoice) throws IOException {
+        float y = 90;
         write(content, Standard14Fonts.FontName.HELVETICA_BOLD, 12, 360, y, "Total");
         write(content, Standard14Fonts.FontName.HELVETICA_BOLD, 12, 450, y, invoice.totalAmount().amount().toPlainString() + " EUR");
     }

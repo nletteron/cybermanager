@@ -33,6 +33,22 @@ class CafeSessionJpaRepositoryIntegrationTest extends AbstractCybermanagerJpaTes
     }
 
     @Test
+    void shouldIncludeSessionsStartingInThePeriodAndExcludeTheNextDayAtMidnight() {
+        LocalDateTime start = LocalDateTime.parse("2026-08-12T00:00:00");
+        LocalDateTime endExclusive = start.plusDays(2);
+        UUID customerId = UUID.randomUUID();
+        var first = repository.save(session(customerId, start, start.plusMinutes(1)));
+        var last = repository.save(session(customerId, endExclusive.minusSeconds(1), endExclusive));
+        repository.save(session(customerId, endExclusive, null));
+
+        var sessions = repository.findByStartedAtGreaterThanEqualAndStartedAtLessThan(start, endExclusive);
+
+        assertEquals(2, sessions.size());
+        assertTrue(sessions.stream().anyMatch(session -> session.id.equals(first.id)));
+        assertTrue(sessions.stream().anyMatch(session -> session.id.equals(last.id)));
+    }
+
+    @Test
     void shouldReturnEmptyWhenNoSessionMatches() {
         assertTrue(repository.findByEndedAtIsNull().isEmpty());
     }

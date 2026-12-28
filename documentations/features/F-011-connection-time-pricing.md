@@ -49,6 +49,8 @@ Permettre la gestion d'une grille de tarifs de connexion basee sur des plages de
 - une grille ne devient active qu'apres validation explicite par un administrateur
 - une seule grille tarifaire peut etre active a un instant donne
 - la grille tarifaire est la source de verite pour la vente de temps
+- Les paliers ajoutés ou modifiés dans l'écran de configuration exigent un taux de TVA entre 0 et 100 %, avec deux décimales au maximum. Un palier historique peut apparaître avec une TVA non renseignée.
+- La grille utilise la combinaison de paliers la moins chère qui couvre la durée. À prix égal, elle privilégie la combinaison avec le moins de paliers. Elle applique `montant × taux / 100` à la somme des prix de chaque groupe de taux, arrondit chaque résultat au centime et additionne les résultats. Si un palier retenu n'a aucun taux, la TVA du temps reste non renseignée.
 - la meme grille tarifaire est la source de verite pour la facturation d'une session journaliere
 - la facturation doit reutiliser les plages configurees au moment du calcul
 - lorsqu'une session est arretee, le montant affiche dans `Sessions du jour` doit additionner le cout du temps de connexion et les achats produits du jour du client
@@ -90,8 +92,8 @@ Permettre la gestion d'une grille de tarifs de connexion basee sur des plages de
 - PUT /api/pricing/connection-time
 
 ### Contrats API attendus
-- `GET /api/pricing/connection-time` retourne une collection de paliers ordonnee avec `hours`, `minutes`, `durationMinutes` et `price`
-- `PUT /api/pricing/connection-time` remplace la grille active complete a partir d'une collection de paliers
+- `GET /api/pricing/connection-time` retourne une collection `tiers` ordonnée avec `hours`, `minutes`, `durationMinutes`, `price` et `vatRate`. Un palier historique peut retourner `vatRate: null`.
+- `PUT /api/pricing/connection-time` remplace la grille active avec des paliers qui exposent `hours`, `minutes`, `price` et `vatRate`.
 - les vues session exposees par `/api/sessions/current` et `/api/sessions/day` retournent aussi `calculatedPrice` pour le temps et `totalAmountDue` pour la somme `temps + achats produits du jour`
 
 ## Frontend
@@ -110,7 +112,8 @@ Permettre la gestion d'une grille de tarifs de connexion basee sur des plages de
 ### Navigation et comportements UI
 
 - l'utilisateur accede a l'ecran dedie depuis le menu principal ou depuis l'ecran ventes
-- l'ecran de configuration permet de saisir une plage avec un champ Heures, un champ Minutes et un champ Prix dans un panneau d'ajout distinct a droite
+- L'écran permet de saisir Heures, Minutes, Prix et TVA (%) à l'ajout ou à la modification d'un palier. Le taux est enregistré lors de la validation de la grille.
+- La confirmation de validation et l'erreur d'enregistrement utilisent la [zone de notifications partagée](F-019-frontend-crud-filter-and-panel-standardization.md).
 - chaque champ de saisie possede un label explicite
 - apres ajout d'une plage, les champs de saisie sont remis a vide ou a leur valeur par defaut
 - la grille active s'affiche immediatement apres chargement

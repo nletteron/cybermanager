@@ -83,7 +83,7 @@ Permettre l'authentification d'un utilisateur via login / mot de passe et la rec
 
 ### Composants
 - login-form
-- authentication-error-banner
+- zone de [notifications d'opération partagée](F-019-frontend-crud-filter-and-panel-standardization.md)
 - `cm-input` pour les champs standardises email et mot de passe
 - `cm-button` pour l'action de connexion
 
@@ -99,7 +99,7 @@ Permettre l'authentification d'un utilisateur via login / mot de passe et la rec
 ### Navigation et comportements UI
 - l'utilisateur non authentifie ne peut pas acceder aux ecrans proteges
 - l'utilisateur authentifie ne doit plus rester sur l'ecran de login
-- un message d'erreur lisible est affiche si l'authentification echoue
+- En cas d'échec de connexion, le message d'erreur apparaît en haut à droite de l'écran sans déplacer le formulaire.
 - la session conserve le jeton et le profil courant uniquement en memoire pour les ecrans du chargement courant
 - aucun jeton ni profil utilisateur n'est ecrit dans `localStorage` ou `sessionStorage`
 - un rechargement du frontend vide la session et renvoie vers la page de connexion

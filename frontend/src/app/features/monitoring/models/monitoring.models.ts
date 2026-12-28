@@ -1,3 +1,8 @@
+export interface MonitoringPeriod {
+  startDate: string;
+  endDate: string;
+}
+
 export interface DayCustomer {
   customerId: string;
   name: string;
@@ -8,6 +13,16 @@ export interface DayCustomer {
   debtTotal: number;
   collectedTotal: number;
   state: string;
+  vatTotal: number;
+  missingVatCount: number;
+}
+
+export interface VatActivity {
+  customerId: string;
+  label: string;
+  purchasedAt: string;
+  vatAmount: number | null;
+  reconstructed: boolean;
 }
 
 export interface MonitoringSaleDetail {

@@ -51,7 +51,6 @@
       max-width: 100%;
       padding-inline: 1.25rem;
     }
-    .error { margin: 0; color: #991b1b; font-weight: 700; }
     @media (max-width: 1100px) {
       .filters-grid { grid-template-columns: 1fr; }
       .grid, .grid.panel-open { grid-template-columns: 1fr; }

@@ -23,6 +23,9 @@ public class ConnectionPricingTierJpaEntity {
     @Column(nullable = false, precision = 10, scale = 2)
     public BigDecimal price;
 
+    @Column(precision = 5, scale = 2)
+    public BigDecimal vatRate;
+
     @Column
     public LocalDateTime createdAt;
 

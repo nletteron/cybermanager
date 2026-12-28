@@ -2,6 +2,7 @@ package com.cybermanager.application.usecases.session;
 
 import com.cybermanager.application.services.shared.BusinessException;
 import com.cybermanager.domain.businessobjects.sales.Sale;
+import com.cybermanager.domain.businessobjects.subscription.SubscriptionOffer;
 import com.cybermanager.domain.commands.session.DeleteSessionEntryCommand;
 import com.cybermanager.domain.exceptions.BusinessErrorCode;
 import com.cybermanager.domain.exceptions.BusinessErrorType;
@@ -99,7 +100,7 @@ public class DeleteSessionEntryUseCase {
                 .filter(offer -> offer.name().equalsIgnoreCase(label)).findFirst()
                 .or(() -> offerRepository.search(label, SubscriptionOfferStatus.INACTIVE).stream()
                         .filter(offer -> offer.name().equalsIgnoreCase(label)).findFirst())
-                .map(offer -> offer.includedMinutes())
+                .map(SubscriptionOffer::includedMinutes)
                 .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND,
                         BusinessErrorCode.SUBSCRIPTION_OFFER_NOT_FOUND, "Subscription offer not found"));
     }

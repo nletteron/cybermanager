@@ -73,6 +73,7 @@ Uniformiser les ecrans CRUD frontend autour d'un meme schema d'interaction : bou
 - bloc partage de filtres `filters-grid collapsible`
 - barre d'actions haute avec bouton `Filtres` et creation principale
 - pager compact `Precedent / Suivant`
+- zone Angular partagée `app-result-messages`, montée à la racine de l'application
 
 ### Navigation et comportements UI
 - le bouton `Filtres` ouvre un bloc anime, compact et refermable
@@ -83,6 +84,8 @@ Uniformiser les ecrans CRUD frontend autour d'un meme schema d'interaction : bou
 - lorsque la pagination existe, `Precedent / Suivant` reste sur la meme ligne d'action que `Filtres`
 - les filtres de taille de page doivent utiliser des champs courts et des libelles explicites (`Clients par page`, `Dettes par page`)
 - les zones scrollables doivent rester confinees a leur panneau pour eviter le debordement vertical du document global
+- Dans toute l'application, les confirmations et erreurs d'opération s'affichent en haut à droite de l'écran, à hauteur du titre. Cette zone fixe couvre aussi la connexion et les fenêtres ouvertes.
+- Chaque message se ferme individuellement. Un message associé à un formulaire ou à un détail est aussi retiré à la fermeture de son composant. Les confirmations sont annoncées comme des états et les erreurs comme des alertes.
 
 ## Criteres d'acceptation
 
@@ -93,3 +96,4 @@ Uniformiser les ecrans CRUD frontend autour d'un meme schema d'interaction : bou
 - les ecrans pagines utilisent `Precedent / Suivant` avec un positionnement coherent et une taille de page configurable
 - la maintenance CSS est simplifiee par une structure frontend plus homogene
 - les ecrans volumineux ne provoquent pas de scroll vertical parasite du navigateur sur desktop standard
+- l'apparition ou la fermeture d'un message d'opération ne décale ni le titre, ni les formulaires, ni les listes, ni les fenêtres ouvertes, sur ordinateur et sur mobile

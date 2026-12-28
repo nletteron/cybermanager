@@ -29,7 +29,7 @@ public class DeactivateSubscriptionOfferUseCase {
 
 
     private SubscriptionOfferView toView(SubscriptionOffer offer) {
-        return new SubscriptionOfferView(offer.id().value(), offer.name(), offer.price().amount(), offer.includedMinutes(), offer.status().name());
+        return new SubscriptionOfferView(offer.id().value(), offer.name(), offer.price().amount(), offer.includedMinutes(), offer.status().name(), offer.vatRate());
     }
 
 }

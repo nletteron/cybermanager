@@ -42,6 +42,7 @@ import { SessionService } from '../core/services/session.service';
               <a routerLink="/invoices" routerLinkActive="active">Factures</a>
               <a routerLink="/archiving" routerLinkActive="active">Archivage</a>
               <a routerLink="/reporting" routerLinkActive="active">Historique</a>
+              <a routerLink="/vat" routerLinkActive="active">TVA</a>
               <a *ngIf="session.user()?.roles?.includes('ADMIN')" routerLink="/database-backups" routerLinkActive="active">Restauration des données</a>
             </div>
           </div>
@@ -69,7 +70,7 @@ import { SessionService } from '../core/services/session.service';
     .nav-toggle:hover { transform: none; filter: none; color: #fff !important; box-shadow: none !important; }
     .toggle-mark { display: inline-flex; width: 1rem; justify-content: center; font-weight: 900; color: #fca311; }
     .nav-children { display: grid; gap: 0.42rem; padding-left: 0.9rem; max-height: 0; opacity: 0; overflow: hidden; transform: translateY(-4px); transition: max-height 170ms ease-out, opacity 140ms ease-out, transform 170ms ease-out, padding-top 170ms ease-out; }
-    .nav-group.open .nav-children { max-height: 12rem; opacity: 1; transform: translateY(0); padding-top: 0.2rem; }
+    .nav-group.open .nav-children { max-height: 16rem; opacity: 1; transform: translateY(0); padding-top: 0.2rem; }
     .nav-children a { font-size: 0.95rem; }
     .profile { margin-top: auto; display: grid; gap: 0.35rem; background: rgba(255,255,255,0.08); border-radius: 1rem; padding: clamp(0.75rem, 1dvh, 1rem); }
     button { margin-top: 0.75rem; border: 0; border-radius: 999px; padding: 0.8rem 1rem; font-weight: 700; cursor: pointer; background: #fca311; color: #14213d; }
@@ -95,7 +96,7 @@ export class AppShellComponent {
     const url = this.router.url;
       return {
       products: url.startsWith('/products') || url.startsWith('/categories') || url.startsWith('/subscription-offers') || url.startsWith('/sales'),
-      functions: url.startsWith('/customers') || url.startsWith('/users') || url.startsWith('/company') || url.startsWith('/invoices') || url.startsWith('/archiving') || url.startsWith('/reporting') || url.startsWith('/database-backups'),
+      functions: url.startsWith('/customers') || url.startsWith('/users') || url.startsWith('/company') || url.startsWith('/invoices') || url.startsWith('/archiving') || url.startsWith('/reporting') || url.startsWith('/vat') || url.startsWith('/database-backups'),
     };
   }
 }

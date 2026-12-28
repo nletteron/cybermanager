@@ -6,12 +6,9 @@ import com.cybermanager.domain.businessobjects.customer.DebtRecord;
 import com.cybermanager.domain.businessobjects.sales.Sale;
 import com.cybermanager.domain.businessobjects.session.CafeSession;
 import com.cybermanager.domain.commands.customer.ReattachDebtToSessionCommand;
-import com.cybermanager.domain.ports.customer.CustomerRepository;
 import com.cybermanager.domain.ports.customer.DebtRepository;
-import com.cybermanager.domain.ports.customer.GeneratedArchiveFileRepository;
 import com.cybermanager.domain.ports.sales.SaleRepository;
 import com.cybermanager.domain.ports.session.CafeSessionRepository;
-import com.cybermanager.domain.ports.subscription.SubscriptionOfferRepository;
 import com.cybermanager.domain.valueobjects.sales.SaleLine;
 import com.cybermanager.domain.valueobjects.sales.SaleType;
 import com.cybermanager.domain.valueobjects.shared.Money;
@@ -22,7 +19,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 class ReattachDebtToSessionUseCaseTest {
@@ -37,8 +33,7 @@ class ReattachDebtToSessionUseCaseTest {
         var sales = mock(SaleRepository.class);
         var debts = mock(DebtRepository.class);
         var sessions = mock(CafeSessionRepository.class);
-        var useCase = new ReattachDebtToSessionUseCase(mock(CustomerRepository.class), mock(SubscriptionOfferRepository.class),
-                sales, debts, mock(GeneratedArchiveFileRepository.class), sessions);
+        var useCase = new ReattachDebtToSessionUseCase(sales, debts, sessions);
         var customer = Customer.createWalkIn("Alice");
         var time = LocalDateTime.parse("2026-11-02T10:00:00");
         var lines = List.of(new SaleLine("Produit 1", 1, Money.of("2"), Money.of("2")));

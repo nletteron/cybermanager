@@ -101,7 +101,7 @@ Les chemins internes Spring, Flyway et de dumps sont définis par le Compose et 
 | API métier | `CM_DOCKER_SOCKET` | `/var/run/docker.sock` | Accès au moteur Docker, groupe `CM_DOCKER_GID`. |
 | Frontend | `CM_NGINX_CONFIG_FILE` | `/etc/nginx/conf.d/default.conf` | Lecture seule. |
 
-Le frontend n'a pas de données persistantes ; ses fichiers compilés sont dans l'image, son fichier runtime est régénéré. Les dumps sont lus/écrits par `docker exec` dans PostgreSQL, sans montage partagé avec l'API. La rotation des logs Docker est limitée à trois fichiers de 10 Mo par service.
+Les fichiers compilés du frontend sont dans l'image, le fichier runtime est régénéré et l'état applicatif est conservé en mémoire. Les dumps sont lus et écrits par `docker exec` dans PostgreSQL, sans montage partagé avec l'API. La rotation des logs Docker conserve jusqu'à 30 fichiers de 10 Mo par service.
 
 Les fichiers de migration montés doivent correspondre à la version des JAR. Conserver leur contenu et leur numérotation : déplacer un dossier ne doit pas changer les checksums Flyway.
 

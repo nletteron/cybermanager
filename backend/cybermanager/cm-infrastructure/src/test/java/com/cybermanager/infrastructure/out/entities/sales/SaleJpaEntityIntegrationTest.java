@@ -34,7 +34,7 @@ class SaleJpaEntityIntegrationTest extends AbstractCybermanagerJpaTest {
         SaleJpaEntity saved = repository.findById(sale.id).orElseThrow();
         assertEquals("PRODUCTS", saved.type);
         assertEquals(1, saved.lines.size());
-        assertEquals("Cafe", saved.lines.get(0).label);
+        assertEquals("Cafe", saved.lines.getFirst().label);
     }
 
     private SaleJpaEntity sale() {

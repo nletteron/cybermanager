@@ -1,23 +1,22 @@
-import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { SessionService } from '../../../core/services/session.service';
-import { AuthenticationErrorBannerComponent } from '../components/authentication-error-banner.component';
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import { LoginFormComponent } from '../components/login-form.component';
 import { AuthApiService } from '../services/auth-api.service';
 
 @Component({
   selector: 'app-login-page',
-  imports: [CommonModule, LoginFormComponent, AuthenticationErrorBannerComponent],
+  imports: [LoginFormComponent, ResultMessageDirective],
   template: `
     <section class="page">
       <div class="card">
         <p class="eyebrow">Cyber cafe operations</p>
         <h1>Connexion sécurisée</h1>
         <p class="lead">Authentification des employés et administrateurs CyberManager.</p>
-        <app-authentication-error-banner [message]="error()" />
+        <ng-container [appResultMessage]="error()" />
         <app-login-form [loading]="loading()" (loginRequested)="login($event)" />
       </div>
     </section>

@@ -1,13 +1,13 @@
-import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
+import { ResultMessagesService } from '../../../core/services/result-messages.service';
 import { SessionDisplaySettingsService } from '../services/session-display-settings.service';
 
 @Component({
   selector: 'app-session-display-settings-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink],
   template: `
     <section class="page">
       <header class="hero">
@@ -20,7 +20,6 @@ import { SessionDisplaySettingsService } from '../services/session-display-setti
 
       <article class="panel">
         <form [formGroup]="form" (ngSubmit)="save()" class="stack">
-          <p class="success" *ngIf="notice()">{{ notice() }}</p>
           <label class="field">
             <span>Nombre de sessions en cours par page</span>
             <input type="number" min="1" formControlName="currentPageSize" />
@@ -42,12 +41,17 @@ import { SessionDisplaySettingsService } from '../services/session-display-setti
 export class SessionDisplaySettingsPageComponent {
   private readonly settingsService = inject(SessionDisplaySettingsService);
   private readonly fb = inject(FormBuilder);
-  readonly notice = signal('');
+  private readonly results = inject(ResultMessagesService);
+  private readonly confirmation = Symbol();
 
   readonly form = this.fb.nonNullable.group({
     currentPageSize: [this.settingsService.settings().currentPageSize, [Validators.required, Validators.min(1)]],
     dayPageSize: [this.settingsService.settings().dayPageSize, [Validators.required, Validators.min(1)]],
   });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.results.dismiss(this.confirmation));
+  }
 
   save(): void {
     if (this.form.invalid) {
@@ -59,6 +63,6 @@ export class SessionDisplaySettingsPageComponent {
       dayPageSize: Number(this.form.getRawValue().dayPageSize),
     });
     this.form.setValue(saved);
-    this.notice.set('Configuration enregistree.');
+    this.results.show(this.confirmation, 'success', 'Configuration enregistrée.');
   }
 }

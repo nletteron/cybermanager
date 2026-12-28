@@ -13,6 +13,7 @@ import java.util.UUID;
         name = "cm_sales",
         indexes = {
                 @Index(name = "idx_cm_sales_customer_sold_at", columnList = "customerId, soldAt"),
+                @Index(name = "idx_cm_sales_sold_at", columnList = "soldAt"),
                 @Index(name = "idx_cm_sales_session_id", columnList = "sessionId")
         }
 )

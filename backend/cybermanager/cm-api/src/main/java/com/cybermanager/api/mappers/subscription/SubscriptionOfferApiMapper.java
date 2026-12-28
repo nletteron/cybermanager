@@ -11,11 +11,11 @@ import java.util.UUID;
 public class SubscriptionOfferApiMapper {
 
     public CreateSubscriptionOfferCommand toCreateSubscriptionOfferCommand(String actorEmail, Set<String> actorRoles, SubscriptionOfferRequest request) {
-        return new CreateSubscriptionOfferCommand(actorEmail, actorRoles, request.name(), request.price(), request.includedMinutes());
+        return new CreateSubscriptionOfferCommand(actorEmail, actorRoles, request.name(), request.price(), request.includedMinutes(), request.vatRate());
     }
 
     public UpdateSubscriptionOfferCommand toUpdateSubscriptionOfferCommand(String actorEmail, Set<String> actorRoles, UUID offerId, SubscriptionOfferRequest request) {
-        return new UpdateSubscriptionOfferCommand(actorEmail, actorRoles, offerId, request.name(), request.price(), request.includedMinutes());
+        return new UpdateSubscriptionOfferCommand(actorEmail, actorRoles, offerId, request.name(), request.price(), request.includedMinutes(), request.vatRate());
     }
 
     public ActivateSubscriptionOfferCommand toActivateSubscriptionOfferCommand(String actorEmail, Set<String> actorRoles, UUID offerId) {

@@ -2,7 +2,6 @@ package com.cybermanager.application.services.sales;
 
 import com.cybermanager.application.services.shared.BusinessException;
 import com.cybermanager.domain.businessobjects.sales.Invoice;
-import com.cybermanager.domain.ports.customer.CustomerRepository;
 import com.cybermanager.domain.ports.sales.InvoiceRepository;
 import com.cybermanager.domain.queries.sales.GetInvoiceDetailQuery;
 import com.cybermanager.domain.queries.sales.SearchInvoicesQuery;
@@ -85,7 +84,7 @@ class InvoiceApplicationServiceTest {
     }
 
     private InvoiceApplicationService service(InvoiceRepository repository) {
-        return new InvoiceApplicationService(repository, mock(CustomerRepository.class), mock(InvoicePdfRenderer.class), mock(InvoiceNumberGenerator.class));
+        return new InvoiceApplicationService(repository);
     }
 
 }

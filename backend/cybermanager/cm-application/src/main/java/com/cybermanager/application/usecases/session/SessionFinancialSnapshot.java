@@ -10,8 +10,14 @@ record SessionFinancialSnapshot(
         Money openDebtAmount,
         BigDecimal payablePurchasesAmount,
         Money totalAmountDue,
-        Money totalPaidAmount
+        Money totalPaidAmount,
+        Money connectionVatAmount
 ) {
+
+    SessionFinancialSnapshot(Money connectionAmount, Money purchasesAmount, Money openDebtAmount,
+                             BigDecimal payablePurchasesAmount, Money totalAmountDue, Money totalPaidAmount) {
+        this(connectionAmount, purchasesAmount, openDebtAmount, payablePurchasesAmount, totalAmountDue, totalPaidAmount, null);
+    }
 
 }
 

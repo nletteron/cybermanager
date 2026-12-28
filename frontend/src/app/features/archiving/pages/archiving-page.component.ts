@@ -5,12 +5,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { distinctUntilChanged } from 'rxjs';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import type { ArchiveCandidate, ArchiveRequest, GeneratedArchiveFile } from '../models/archive.models';
 import { ArchivingApiService } from '../services/archiving-api.service';
 
 @Component({
   selector: 'app-archiving-page',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ResultMessageDirective],
   templateUrl: './archiving-page.component.html',
   styleUrl: './archiving-page.component.css',
 })

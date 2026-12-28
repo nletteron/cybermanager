@@ -32,17 +32,20 @@ class SearchCustomerArchiveCandidatesUseCaseTest {
         Customer archivedCustomer = new Customer(new CustomerId(UUID.randomUUID()), "Client archive", CustomerType.WALK_IN, CustomerStatus.ACTIVE, 0);
         Customer recentCustomer = new Customer(new CustomerId(UUID.randomUUID()), "Client recent", CustomerType.WALK_IN, CustomerStatus.ACTIVE, 0);
         Customer activeCustomer = new Customer(new CustomerId(UUID.randomUUID()), "Client actif", CustomerType.WALK_IN, CustomerStatus.ACTIVE, 0);
+        Customer customerAwaitingPayment = Customer.createWalkIn("Client avec session a payer");
         LocalDate startDate = LocalDate.of(2026, 1, 1);
         LocalDate endDate = LocalDate.of(2026, 1, 31);
+        LocalDateTime sessionStart = LocalDateTime.of(2026, 1, 15, 9, 0);
 
-        when(support.customerRepository.search("", CustomerType.WALK_IN)).thenReturn(List.of(archivedCustomer, recentCustomer, activeCustomer));
+        when(support.customerRepository.search("", CustomerType.WALK_IN)).thenReturn(List.of(archivedCustomer, recentCustomer, activeCustomer, customerAwaitingPayment));
         when(support.saleRepository.findByCustomerIds(any())).thenReturn(List.of(
                 Sale.create(archivedCustomer.id(), SaleType.PRODUCTS, LocalDateTime.of(2026, 1, 20, 10, 0), List.of(new SaleLine("Cafe", 1, Money.of("2.00"), Money.of("2.00"))), Money.of("2.00")),
                 Sale.create(recentCustomer.id(), SaleType.PRODUCTS, LocalDateTime.of(2026, 2, 2, 10, 0), List.of(new SaleLine("Snack", 1, Money.of("3.00"), Money.of("3.00"))), Money.of("3.00"))
         ));
         when(support.debtRepository.findByCustomerIds(any())).thenReturn(List.of());
         when(support.sessionRepository.findByCustomerIds(any())).thenReturn(List.of(
-                new CafeSession(new SessionId(UUID.randomUUID()), activeCustomer.id(), "PC-01", LocalDateTime.of(2026, 1, 15, 9, 0), null, null, false, 0, 0, Money.of("0"))
+                new CafeSession(SessionId.newId(), activeCustomer.id(), "PC-01", sessionStart, null, null, false, 0, 0, Money.of("0")),
+                new CafeSession(SessionId.newId(), customerAwaitingPayment.id(), "PC-02", sessionStart, sessionStart.plusHours(1), null, false, 0, 3600, Money.of("4.00"))
         ));
 
         var result = useCase.execute(new SearchCustomerArchiveCandidatesQuery(startDate, endDate, "WALK_IN"));

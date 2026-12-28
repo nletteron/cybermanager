@@ -1,30 +1,25 @@
 package com.cybermanager.application.usecases.session;
 
-import com.cybermanager.application.services.sales.InvoiceNumberGenerator;
-import com.cybermanager.application.services.sales.InvoicePdfRenderer;
 import com.cybermanager.application.services.shared.BusinessException;
 import com.cybermanager.application.services.shared.DateTimeLabelFormatter;
 import com.cybermanager.application.views.session.SessionView;
 import com.cybermanager.domain.businessobjects.customer.Customer;
 import com.cybermanager.domain.businessobjects.customer.DebtRecord;
-import com.cybermanager.domain.businessobjects.sales.ConnectionPricingRule;
-import com.cybermanager.domain.businessobjects.sales.Invoice;
 import com.cybermanager.domain.businessobjects.sales.Sale;
 import com.cybermanager.domain.businessobjects.session.CafeSession;
+import com.cybermanager.domain.businessobjects.subscription.SubscriptionOffer;
 import com.cybermanager.domain.commands.session.PaySessionCommand;
 import com.cybermanager.domain.exceptions.BusinessErrorCode;
 import com.cybermanager.domain.exceptions.BusinessErrorType;
 import com.cybermanager.domain.ports.customer.CustomerRepository;
 import com.cybermanager.domain.ports.customer.DebtRepository;
 import com.cybermanager.domain.ports.sales.ConnectionPricingRepository;
-import com.cybermanager.domain.ports.sales.InvoiceRepository;
 import com.cybermanager.domain.ports.sales.SaleRepository;
 import com.cybermanager.domain.ports.session.CafeSessionRepository;
 import com.cybermanager.domain.ports.subscription.SubscriptionOfferRepository;
 import com.cybermanager.domain.valueobjects.customer.CustomerType;
 import com.cybermanager.domain.valueobjects.customer.DebtStatus;
-import com.cybermanager.domain.valueobjects.sales.InvoiceLine;
-import com.cybermanager.domain.valueobjects.sales.InvoiceStatus;
+import com.cybermanager.domain.valueobjects.sales.ConnectionPrice;
 import com.cybermanager.domain.valueobjects.sales.SaleLine;
 import com.cybermanager.domain.valueobjects.sales.SaleType;
 import com.cybermanager.domain.valueobjects.session.SessionId;
@@ -44,7 +39,6 @@ import java.util.List;
 @Transactional
 public class PaySessionUseCase {
 
-    private static final String DEFAULT_WORKSTATION = "SESSION";
     private static final Logger LOGGER = LoggerFactory.getLogger(PaySessionUseCase.class);
 
     private final CafeSessionRepository sessionRepository;
@@ -53,9 +47,6 @@ public class PaySessionUseCase {
     private final DebtRepository debtRepository;
     private final SaleRepository saleRepository;
     private final SubscriptionOfferRepository subscriptionOfferRepository;
-    private final InvoiceRepository invoiceRepository;
-    private final InvoicePdfRenderer invoicePdfRenderer;
-    private final InvoiceNumberGenerator invoiceNumberGenerator;
 
     public PaySessionUseCase(
             CafeSessionRepository sessionRepository,
@@ -63,10 +54,7 @@ public class PaySessionUseCase {
             ConnectionPricingRepository connectionPricingRepository,
             DebtRepository debtRepository,
             SaleRepository saleRepository,
-            SubscriptionOfferRepository subscriptionOfferRepository,
-            InvoiceRepository invoiceRepository,
-            InvoicePdfRenderer invoicePdfRenderer,
-            InvoiceNumberGenerator invoiceNumberGenerator
+            SubscriptionOfferRepository subscriptionOfferRepository
     ) {
 
         this.sessionRepository = sessionRepository;
@@ -75,12 +63,7 @@ public class PaySessionUseCase {
         this.debtRepository = debtRepository;
         this.saleRepository = saleRepository;
         this.subscriptionOfferRepository = subscriptionOfferRepository;
-        this.invoiceRepository = invoiceRepository;
-        this.invoicePdfRenderer = invoicePdfRenderer;
-        this.invoiceNumberGenerator = invoiceNumberGenerator;
-
     }
-
 
     public SessionView execute(PaySessionCommand command) {
         LOGGER.info("Paying stopped session sessionId={} amountPaid={}", command.sessionId(), command.amountPaid());
@@ -88,13 +71,11 @@ public class PaySessionUseCase {
         return toView(result.session(), result.customer());
     }
 
-
     private String sessionDebtLabel(CustomerType customerType, LocalDateTime startedAt) {
         return customerType == CustomerType.SUBSCRIBER
                 ? "Depassement abonnement du " + DateTimeLabelFormatter.format(startedAt)
                 : "Session du " + DateTimeLabelFormatter.format(startedAt);
     }
-
 
     private Customer applyPaymentSubscriptionOffers(CafeSession session, Customer customer, List<java.util.UUID> subscriptionOfferIds, boolean createSubscriptionDebt) {
         Customer updatedCustomer = customer;
@@ -113,7 +94,7 @@ public class PaySessionUseCase {
                         session.id().value(),
                         SaleType.SUBSCRIPTION,
                         LocalDateTime.now(),
-                        List.of(new SaleLine(offer.name(), 1, offer.price(), offer.price())),
+                        List.of(SaleLine.withVatRate(offer.name(), 1, offer.price(), offer.price(), offer.vatRate())),
                         offer.price()
                 ));
                 if (createSubscriptionDebt) {
@@ -129,54 +110,6 @@ public class PaySessionUseCase {
         return updatedCustomer;
     }
 
-
-    private CafeSession closeSessionForDayEnd(CafeSession session, Customer customer) {
-        CafeSession result = session;
-
-        if (session.endedAt() == null) {
-            LocalDateTime stoppedAt = LocalDateTime.now();
-            Money price = Money.of("0");
-            if (customer.type() == CustomerType.WALK_IN) {
-                ConnectionPricingRule pricing = connectionPricingRepository.getCurrentRule();
-                int minutes = session.consumedMinutesUntil(stoppedAt);
-                price = pricing.priceForMinutes(minutes);
-            } else {
-                int consumedMinutes = session.consumedMinutesUntil(stoppedAt);
-                int availableMinutes = customer.remainingMinutes();
-                int overtimeMinutes = Math.max(0, consumedMinutes - availableMinutes);
-                if (overtimeMinutes > 0) {
-                    ConnectionPricingRule pricing = connectionPricingRepository.getCurrentRule();
-                    price = pricing.priceForMinutes(overtimeMinutes);
-                }
-                customerRepository.save(customer.deductMinutes(consumedMinutes));
-            }
-            result = session.stop(stoppedAt, price, false);
-        }
-
-        return result;
-    }
-
-
-    private void createDebtsForSessionSales(CafeSession session, Customer customer) {
-        LocalDateTime referenceTime = session.endedAt() == null ? LocalDateTime.now() : session.endedAt();
-        var existingOpenDebts = debtRepository.findByCustomerId(customer.id()).stream()
-                .filter(debt -> debt.status() == DebtStatus.OPEN)
-                .toList();
-        saleRepository.findByCustomerId(customer.id()).stream()
-                .filter(sale -> session.id().value().equals(sale.sessionId())
-                        || (sale.sessionId() == null
-                        && !sale.soldAt().isBefore(session.startedAt())
-                        && !sale.soldAt().isAfter(referenceTime)))
-                .filter(sale -> existingOpenDebts.stream().noneMatch(debt ->
-                        debt.isForSale(sale.id())))
-                .forEach(sale -> debtRepository.save(DebtRecord.createForSale(
-                        sale.customerId(),
-                        debtLabelForSale(sale),
-                        sale.totalAmount(),
-                        LocalDateTime.now(), sale.id().value())));
-    }
-
-
     private String debtLabelForSale(Sale sale) {
         return switch (sale.type()) {
             case PRODUCTS -> sale.lines().stream()
@@ -188,14 +121,6 @@ public class PaySessionUseCase {
             case CONNECTION_TIME -> "Vente temps du " + DateTimeLabelFormatter.format(sale.soldAt());
         };
     }
-
-
-    private SessionView toView(CafeSession session) {
-        var customer = customerRepository.findById(session.customerId())
-                .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.CUSTOMER_NOT_FOUND, "Customer not found"));
-        return toView(session, customer);
-    }
-
 
     private SessionView toView(CafeSession session, Customer customer) {
         LocalDateTime referenceTime = session.endedAt() == null ? LocalDateTime.now() : session.endedAt();
@@ -236,7 +161,6 @@ public class PaySessionUseCase {
         );
     }
 
-
     private int computeDisplayRemainingMinutes(CafeSession session, Customer customer) {
         int result = customer.remainingMinutes();
 
@@ -254,13 +178,11 @@ public class PaySessionUseCase {
         return result;
     }
 
-
     private int subscriptionIncludedMinutes(Sale sale) {
         return sale.lines().stream()
                 .mapToInt(line -> findIncludedMinutes(line.label()))
                 .sum();
     }
-
 
     private int findIncludedMinutes(String offerLabel) {
         var activeMatch = subscriptionOfferRepository == null ? List.<com.cybermanager.domain.businessobjects.subscription.SubscriptionOffer>of()
@@ -278,31 +200,31 @@ public class PaySessionUseCase {
             result = subscriptionOfferRepository.search(offerLabel, SubscriptionOfferStatus.INACTIVE).stream()
                     .filter(offer -> offer.name().equalsIgnoreCase(offerLabel))
                     .findFirst()
-                    .map(offer -> offer.includedMinutes())
+                    .map(SubscriptionOffer::includedMinutes)
                     .orElse(0);
         }
 
         return result;
     }
 
-
     private SessionFinancialSnapshot computeFinancialSnapshot(CafeSession session, Customer customer) {
         LocalDateTime referenceTime = session.endedAt() == null ? LocalDateTime.now() : session.endedAt();
         int consumedMinutes = session.endedAt() == null ? session.consumedMinutesUntil(referenceTime) : Math.max(0, (session.consumedSeconds() + 59) / 60);
-        Money connectionAmount = session.calculatedPrice();
+        var connectionPrice = new ConnectionPrice(session.calculatedPrice(), session.connectionVatAmount());
         if (customer.type() == CustomerType.WALK_IN) {
             if (session.endedAt() == null) {
-                connectionAmount = connectionPricingRepository.getCurrentRule().priceForMinutes(consumedMinutes);
+                connectionPrice = connectionPricingRepository.getCurrentRule().quoteForMinutes(consumedMinutes);
             }
         } else {
             int overtimeMinutes = Math.max(0, consumedMinutes - customer.remainingMinutes());
-            Money recomputedAmount = overtimeMinutes > 0
-                    ? connectionPricingRepository.getCurrentRule().priceForMinutes(overtimeMinutes)
-                    : Money.of("0");
-            connectionAmount = session.endedAt() == null
-                    ? recomputedAmount
-                    : new Money(session.calculatedPrice().amount().min(recomputedAmount.amount()));
+            var recomputedPrice = overtimeMinutes > 0
+                    ? connectionPricingRepository.getCurrentRule().quoteForMinutes(overtimeMinutes)
+                    : new ConnectionPrice(Money.of("0"), Money.of("0"));
+            if (session.endedAt() == null || recomputedPrice.grossPrice().amount().compareTo(connectionPrice.grossPrice().amount()) < 0) {
+                connectionPrice = recomputedPrice;
+            }
         }
+        Money connectionAmount = connectionPrice.grossPrice();
 
         var salesOfSession = saleRepository.findByCustomerId(customer.id()).stream()
                 .filter(sale -> session.id().value().equals(sale.sessionId())
@@ -330,10 +252,10 @@ public class PaySessionUseCase {
                 openDebtAmount,
                 payablePurchasesAmount,
                 new Money(dueConnectionAmount.add(payablePurchasesAmount)),
-                new Money(payablePurchasesAmount.add(paidConnectionAmount))
+                new Money(payablePurchasesAmount.add(paidConnectionAmount)),
+                connectionPrice.vatAmount()
         );
     }
-
 
     private PaidSessionResult settleSession(java.util.UUID sessionId, BigDecimal amountPaid, List<java.util.UUID> subscriptionOfferIds, boolean createSubscriptionDebt) {
         var session = sessionRepository.findById(new SessionId(sessionId))
@@ -367,11 +289,10 @@ public class PaySessionUseCase {
             LOGGER.info("Remaining session amount moved to debt sessionId={} customerId={} remainingAmount={}", session.id().value(), customer.id().value(), remainingAmount);
         }
 
-        var paidSession = sessionRepository.save(session.stop(session.endedAt(), snapshot.connectionAmount(), true));
+        var paidSession = sessionRepository.save(session.settle(snapshot.connectionAmount(), snapshot.connectionVatAmount(), LocalDateTime.now()));
         LOGGER.info("Session marked as paid sessionId={} customerId={} expectedAmount={} paidAmount={}", paidSession.id().value(), customer.id().value(), expected, paid);
         return new PaidSessionResult(customer, paidSession, snapshot);
     }
-
 
     private Customer deductRetroactiveSubscriptionMinutes(CafeSession session, Customer customer, List<java.util.UUID> subscriptionOfferIds) {
         Customer updatedCustomer = customer;
@@ -381,63 +302,6 @@ public class PaySessionUseCase {
             customerRepository.save(updatedCustomer);
         }
         return updatedCustomer;
-    }
-
-
-    private Invoice createInvoiceForPaidSession(PaidSessionResult result) {
-        List<InvoiceLine> lines = new java.util.ArrayList<>();
-        if (result.snapshot().connectionAmount().amount().signum() > 0) {
-            lines.add(new InvoiceLine(
-                    "Connexion session du " + DateTimeLabelFormatter.format(result.session().startedAt()),
-                    1,
-                    result.snapshot().connectionAmount(),
-                    result.snapshot().connectionAmount()
-            ));
-        }
-
-        for (Sale sale : payableSalesOfSession(result.session(), result.customer())) {
-            for (SaleLine line : sale.lines()) {
-                lines.add(new InvoiceLine(line.label(), line.quantity(), line.unitPrice(), line.totalPrice()));
-            }
-        }
-
-        if (lines.isEmpty()) {
-            lines.add(new InvoiceLine("Reglement de session", 1, Money.of("0"), Money.of("0")));
-        }
-
-        Money total = lines.stream().map(InvoiceLine::totalPrice).reduce(Money.of("0"), Money::add);
-        return invoiceRepository.save(new Invoice(
-                java.util.UUID.randomUUID(),
-                null,
-                invoiceNumberGenerator.next(),
-                result.customer().id(),
-                result.customer().name(),
-                LocalDateTime.now(),
-                InvoiceStatus.ISSUED,
-                total,
-                lines
-        ));
-    }
-
-
-    private List<Sale> payableSalesOfSession(CafeSession session, Customer customer) {
-        var sales = salesOfSession(session, customer);
-        var openDebts = debtRepository.findByCustomerId(customer.id()).stream()
-                .filter(debt -> debt.status() == DebtStatus.OPEN)
-                .toList();
-        return sales.stream()
-                .filter(sale -> openDebts.stream().noneMatch(debt ->
-                        debt.isForSale(sale.id())))
-                .toList();
-    }
-
-
-    private List<Sale> salesOfSession(CafeSession session, Customer customer) {
-        LocalDateTime referenceTime = session.endedAt() == null ? LocalDateTime.now() : session.endedAt();
-        return saleRepository.findByCustomerId(customer.id()).stream()
-                .filter(sale -> session.id().value().equals(sale.sessionId())
-                        || (sale.sessionId() == null && !sale.soldAt().isBefore(session.startedAt()) && !sale.soldAt().isAfter(referenceTime)))
-                .toList();
     }
 
 }

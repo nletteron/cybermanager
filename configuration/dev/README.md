@@ -2,6 +2,8 @@
 
 Prérequis, compte admin et commandes Windows/Linux des trois serveurs : [README principal](../../README.md#démarrage-windows-et-linux).
 
+Configuration de l'analyse SQL et des templates dans IntelliJ : [inspections IntelliJ](intellij/README.md).
+
 Depuis la racine du dépôt :
 
 ```sh
@@ -28,6 +30,33 @@ docker compose --env-file configuration/dev/.env -f configuration/dev/docker-com
 | `CM_DATABASE_DUMP_HOST_DIR` | `./dumps`, relatif à `configuration/dev` |
 
 Si le port ou le mot de passe change, fournir aussi `CM_DB_URL` ou `CM_DB_PASSWORD` aux API sur l'hôte. Les variables Compose ne sont pas exportées vers les autres terminaux.
+
+## Scripts Windows
+
+Depuis la racine du dépôt, exécuter les commandes suivantes. Les fichiers `.cmd` peuvent aussi être ouverts depuis l’Explorateur.
+
+```powershell
+.\configuration\dev\scripts\windows\setup-dev.cmd
+```
+
+Le script réutilise les versions compatibles déjà présentes. Il installe Git, le JDK Temurin 21 et Docker Desktop avec WinGet si nécessaire. Pour Maven et Node.js, il vérifie les empreintes des archives officielles et les déploie dans `%LOCALAPPDATA%\CyberManager\tools`. Il démarre PostgreSQL, installe les modules Maven et prépare les dépendances Angular. Utiliser `setup-dev.cmd -CheckOnly` pour vérifier les prérequis sans installation. [Apache Maven](https://maven.apache.org/install.html) · [Node.js 24 et npm 11.9](https://nodejs.org/en/blog/release/v24.14.0)
+
+Au premier démarrage de Docker Desktop, terminer la configuration demandée par Windows ou Docker. Si Windows demande d’activer WSL 2, exécuter `wsl --install --no-distribution` dans un terminal administrateur, puis redémarrer si Windows le demande. Relancer ensuite le script de préparation. [Prérequis de Docker Desktop sous Windows](https://docs.docker.com/desktop/setup/install/windows-install/) · [Installer avec WinGet](https://learn.microsoft.com/en-us/windows/package-manager/winget/install)
+
+Lancer ensuite les deux commandes dans des terminaux distincts.
+
+```powershell
+.\configuration\dev\scripts\windows\start-backends.cmd
+.\configuration\dev\scripts\windows\start-frontend.cmd
+```
+
+- Le lanceur backend démarre PostgreSQL, construit les deux JAR avec Maven, puis démarre Auth sur `localhost:8081` et CyberManager sur `localhost:8082`. Il attend la disponibilité d’Auth avant de lancer CyberManager et initialise chaque historique Flyway manquant à la version 0 sur la base Docker du projet. Les journaux sont dans `backend/cybermanager-parent/target/dev-logs`. `Ctrl+C` dans ce terminal arrête les deux backends.
+- Chaque backend exécute une copie temporaire de son JAR. Les builds suivants peuvent ainsi remplacer les JAR dans `target` pendant que les serveurs tournent. Le lanceur nettoie ses copies à l’arrêt.
+- Les lanceurs Windows exécutent le démarrage Docker depuis la racine du dépôt. Ils réutilisent le conteneur PostgreSQL existant, même si son image a changé de nom depuis sa création. Au premier lancement, Compose utilise l’image locale ou la construit à partir du Dockerfile du projet.
+- Le lanceur frontend utilise la version de npm indiquée dans `frontend/package.json`, réinstalle les dépendances si nécessaire et ouvre le serveur de développement sur [localhost:4200](http://localhost:4200). `Ctrl+C` dans son terminal arrête Angular.
+- Si Windows demande de terminer le programme de commandes après `Ctrl+C`, confirmer avec `O` ou `Y` selon la langue du terminal.
+- La configuration Docker de `configuration/dev/.env`, si le fichier existe, est chargée par le lanceur. Pour utiliser une base déjà démarrée ailleurs, fournir `CM_DB_URL`, `CM_DB_USERNAME` et `CM_DB_PASSWORD`. Dans ce cas, gérer les historiques Flyway de cette base avec les [instructions du README principal](../../README.md#initialiser-le-second-historique-flyway).
+- Les paramètres `-AuthPort`, `-ApiPort` et `-Port` permettent de changer les ports. Adapter les URL de `frontend/public/runtime-config.js` si les ports des API changent. Le volume PostgreSQL reste disponible entre deux lancements.
 
 ## Scripts Linux
 

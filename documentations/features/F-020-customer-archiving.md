@@ -22,7 +22,7 @@ Permettre d'archiver des clients au format CSV ou XLSX a partir d'une periode de
   - la date de dette la plus recente
   - la date de fin de session la plus recente, ou la date de debut si la session n'est pas terminee
 - un client n'est archivable que si sa derniere activite est dans la periode selectionnee
-- un client avec session encore active et non payee n'est pas archivable
+- Une session doit être terminée et réglée avant que le client puisse être archivé. Une session arrêtée avec un paiement en attente bloque l’archivage, même quand aucune dette ouverte n’a encore été enregistrée.
 - un client avec dette ouverte n'est pas archivable
 - un client avec credit temps restant n'est pas archivable
 - un abonne n'est jamais archivable

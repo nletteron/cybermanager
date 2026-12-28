@@ -1,0 +1,57 @@
+.vat-filters {
+  grid-template-columns: repeat(3, minmax(0, 11rem));
+}
+
+.vat-filters .actions {
+  grid-column: 1 / -1;
+}
+
+.vat-filters.collapsible:not(.is-collapsed) {
+  max-height: 34rem;
+}
+
+.vat-results {
+  display: grid;
+  gap: var(--cm-compact-gap);
+  min-width: 0;
+}
+
+.vat-results p {
+  margin: 0;
+}
+
+.vat-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.5rem;
+  margin: 0;
+}
+
+.vat-totals dt {
+  color: #475569;
+  font-size: 0.8rem;
+}
+
+.vat-totals dd {
+  margin: 0.15rem 0 0;
+  font-weight: 700;
+}
+
+.vat-table {
+  min-width: 55rem;
+}
+
+.vat-table .amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.vat-table small {
+  display: block;
+}
+
+@media (max-width: 620px) {
+  .vat-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

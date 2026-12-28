@@ -2,7 +2,7 @@
 
 | Répertoire | Contenu |
 | --- | --- |
-| [`dev/`](dev/README.md) | PostgreSQL local, exemple d'environnement, dumps et scripts de lancement Linux. |
+| [`dev/`](dev/README.md) | PostgreSQL local, exemple d'environnement, dumps et scripts Windows et Linux. |
 | [`prod/`](prod/README.md) | Quatre Dockerfiles, Compose de production, configuration Nginx et variables de livraison. |
 | [`backends/`](backends/README.md) | YAML Spring partagés, migrations Flyway externes et catalogue d'erreurs de l'API métier. |
 | [`database/`](database/README.md) | Configuration PostgreSQL et initialisation communes aux images dev/prod. |

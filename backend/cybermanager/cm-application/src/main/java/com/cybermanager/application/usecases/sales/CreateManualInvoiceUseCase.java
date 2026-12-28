@@ -3,10 +3,7 @@ package com.cybermanager.application.usecases.sales;
 import com.cybermanager.application.services.sales.InvoiceNumberGenerator;
 import com.cybermanager.application.services.sales.InvoicePdfRenderer;
 import com.cybermanager.application.services.shared.BusinessException;
-import com.cybermanager.application.views.sales.InvoiceDetailView;
-import com.cybermanager.application.views.sales.InvoiceLineView;
 import com.cybermanager.application.views.sales.InvoicePdfView;
-import com.cybermanager.application.views.sales.InvoiceSummaryView;
 import com.cybermanager.domain.businessobjects.sales.Invoice;
 import com.cybermanager.domain.commands.sales.CreateManualInvoiceCommand;
 import com.cybermanager.domain.exceptions.BusinessErrorCode;
@@ -44,7 +41,6 @@ public class CreateManualInvoiceUseCase {
         this.invoicePdfRenderer = invoicePdfRenderer;
         this.invoiceNumberGenerator = invoiceNumberGenerator;
     }
-
 
     public InvoicePdfView execute(CreateManualInvoiceCommand command) {
         String customerName = normalizeRequired(command.customerName(), BusinessErrorCode.INVOICE_CUSTOMER_REQUIRED, "Le client de la facture est requis.");
@@ -86,37 +82,6 @@ public class CreateManualInvoiceUseCase {
         return toPdfView(invoice);
     }
 
-
-    private InvoiceSummaryView toSummaryView(Invoice invoice) {
-        return new InvoiceSummaryView(
-                invoice.id(),
-                invoice.saleId(),
-                invoice.invoiceNumber(),
-                invoice.customerName(),
-                invoice.issuedAt(),
-                invoice.status().name(),
-                invoice.totalAmount().amount()
-        );
-    }
-
-
-    private InvoiceDetailView toDetailView(Invoice invoice) {
-        return new InvoiceDetailView(
-                invoice.id(),
-                invoice.saleId(),
-                invoice.invoiceNumber(),
-                invoice.customerId() == null ? null : invoice.customerId().value(),
-                invoice.customerName(),
-                invoice.issuedAt(),
-                invoice.status().name(),
-                invoice.totalAmount().amount(),
-                invoice.lines().stream()
-                        .map(line -> new InvoiceLineView(line.label(), line.quantity(), line.unitPrice().amount(), line.totalPrice().amount()))
-                        .toList()
-        );
-    }
-
-
     private InvoicePdfView toPdfView(Invoice invoice) {
         return new InvoicePdfView(
                 invoice.id(),
@@ -126,7 +91,6 @@ public class CreateManualInvoiceUseCase {
                 invoicePdfRenderer.render(invoice)
         );
     }
-
 
     private String normalizeRequired(String value, BusinessErrorCode code, String message) {
         if (value == null || value.trim().isBlank()) {

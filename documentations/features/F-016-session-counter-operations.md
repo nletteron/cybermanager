@@ -99,10 +99,11 @@ Fournir un ecran `Sessions` compacte, orientee comptoir, qui centralise les acti
 
 ### Navigation et comportements UI
 
-- la colonne de gauche expose uniquement la recherche client et le demarrage ; les blocs abonnes et le panneau de conversion sont retires
+- La recherche client, le démarrage et les filtres occupent un bandeau commun sur toute la largeur de l'écran.
+- La recherche client conserve la même largeur lorsque les filtres sont ouverts ou repliés. Le bouton `Filtres` reste aligné à droite du bandeau.
 - les resultats de recherche affichent les noms sans cartes encadrees, alignes a gauche ; le type de client et son credit eventuel sont places a droite du nom sur la meme ligne, sans centrage du contenu ; un nom tronque reste consultable dans son infobulle
-- la colonne de droite affiche le tableau operationnel `Sessions en cours`, sans second tableau des sessions du jour
-- la recherche client reste dans une colonne de gauche compacte de 180 a 220 px, a cote de `Sessions en cours` ; chaque suggestion utilise un espacement vertical reduit pour le nom et les informations du client, et la liste est limitee a 8 rem de hauteur avec scroll interne ; la disposition passe sur une colonne sur petit ecran
+- Le tableau `Sessions en cours` occupe une seconde ligne, sous le bandeau. Sur petit écran, la recherche et les filtres passent l'un sous l'autre au-dessus du tableau.
+- Les suggestions client utilisent un espacement vertical réduit. La liste est limitée à 8 rem de hauteur avec défilement interne.
 - les filtres sont visibles par defaut, peuvent etre replies avec `Filtres` et combinent nom du client, date de debut minimale et etat ; leur zone grandit lorsque le choix d'etat est ouvert
 - les en-tetes `Client`, `Etat` et `Debut` pilotent le tri du tableau ; un second clic sur la meme colonne inverse son sens
 - leurs commandes sont des textes avec de petites fleches, de meme typographie que `Type`, `Credit` et `A payer`, sans habillage de bouton bleu
@@ -130,7 +131,7 @@ Fournir un ecran `Sessions` compacte, orientee comptoir, qui centralise les acti
 - des dettes autonomes de meme libelle peuvent aussi etre regroupees visuellement avec leur solde cumule ; aucune quantite de produit n'est inventee quand aucune ligne de vente n'est rattachee
 - le detail presente les achats et dettes, puis le commentaire client ; le resume abonnement est retire
 - le commentaire est initialement affiche dans une zone d'une ligne, redimensionnable verticalement et partagee entre les sessions du meme client ; il est enregistre automatiquement a la perte du focus uniquement si sa valeur normalisee a change depuis le chargement ou le dernier enregistrement reussi, sans bouton `Enregistrer`
-- une confirmation d'enregistrement ou une erreur reste visible ; en cas d'echec, le texte saisi est conserve et une nouvelle sortie du champ retente l'enregistrement ; une requete deja lancee termine meme si le detail est replie, sans afficher sa reponse sur un autre client
+- Les confirmations d'enregistrement et les erreurs d'opération s'affichent dans la [zone de notifications en haut à droite](F-019-frontend-crud-filter-and-panel-standardization.md), y compris dans le détail d'un client. En cas d'échec de sauvegarde du commentaire, le texte saisi est conservé et une nouvelle sortie du champ retente l'enregistrement. Une requête déjà lancée se termine si le détail est replié. Sa réponse reste associée au client d'origine.
 - les actions `Vendre un produit` et `Vendre un abonnement` sont directement sur la ligne de session, avant le `+`, sous forme de boutons icones panier et carte d'abonnement, avec libelles accessibles et infobulles ; elles sont utilisables sans ouvrir le detail et ne le font pas basculer
 - ces actions de vente utilisent un fond neutre et un texte sombre ; le rouge reste reserve aux dettes et erreurs
 - aucune action `Convertir` n'est affichee sur les lignes
@@ -145,6 +146,8 @@ Fournir un ecran `Sessions` compacte, orientee comptoir, qui centralise les acti
 - cette modale client affiche les `10` derniers achats puis permet de charger `10` achats de plus avec `+` et de replier avec `-`
 - l'ecran `Sessions` n'affiche plus de bouton `Configurer l'affichage`
 - la liste `Sessions en cours` est affichee en continu, sans pagination visible, et exploite toute la hauteur disponible avant scroll interne
+- La largeur disponible est répartie entre les colonnes du tableau. Le nom complet d’un client reste disponible au survol si le nom affiché est tronqué.
+- La largeur des colonnes et la hauteur des lignes restent stables lors de la pause, de la reprise, de l’arrêt et du paiement. Sur petit écran, le tableau défile horizontalement dans son cadre.
 
 ## Criteres d'acceptation
 
@@ -155,7 +158,9 @@ Fournir un ecran `Sessions` compacte, orientee comptoir, qui centralise les acti
 - les filtres de nom, date et etat se cumulent ; si aucune session ne correspond, un message explicite remplace les lignes
 - les actions de pause, reprise, paiement et detail restent disponibles et liees a la bonne session apres un tri ou un filtrage
 - la recherche client reutilise la fiche selectionnee quel que soit son type et refuse un doublon de session ouverte
+- Sur petit écran, la recherche et les filtres restent au-dessus du tableau. Lorsque la liste de suggestions dépasse sa hauteur maximale, elle défile dans son propre bloc.
 - le commentaire est persistant en base, facultatif et limite a 2000 caracteres, sans donnees prechargees
+- Après un échec d'enregistrement du commentaire, le texte saisi reste éditable et une nouvelle perte de focus peut relancer l'enregistrement.
 - la modale d'arret affiche distinctement le paiement du jour et les dettes deja ouvertes
 - les dettes et achats du jour restent lisibles, compacts et coherents apres ventes, pauses et arrets
 - deux ventes identiques ajoutees successivement restent distinctes apres suppression ou bascule en dette de l'une d'elles

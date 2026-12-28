@@ -9,8 +9,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Path;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class PostgreSqlContainerDumpInputStreamTest {
@@ -42,7 +41,7 @@ class PostgreSqlContainerDumpInputStreamTest {
         Path error = Path.of("diagnostic.log");
 
         try (var input = new PostgreSqlContainerDumpInputStream(process, error, commands, BusinessErrorCode.DATABASE_DUMP_READ_FAILED)) {
-            input.read();
+            assertEquals(1, input.read());
         }
 
         verify(process).destroyForcibly();

@@ -6,6 +6,7 @@ import com.cybermanager.application.views.monitoring.DailyCustomerActivityView;
 import com.cybermanager.application.views.monitoring.DailyCustomerView;
 import com.cybermanager.application.views.monitoring.SaleActivityView;
 import com.cybermanager.application.views.monitoring.SessionActivityView;
+import com.cybermanager.application.views.monitoring.VatActivityView;
 import com.cybermanager.infrastructure.out.adapters.persistences.repositories.customer.CustomerJpaRepository;
 import com.cybermanager.infrastructure.out.adapters.persistences.repositories.customer.DebtJpaRepository;
 import com.cybermanager.infrastructure.out.adapters.persistences.repositories.sales.SaleJpaRepository;
@@ -18,11 +19,12 @@ import com.cybermanager.infrastructure.out.entities.session.CafeSessionJpaEntity
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -33,34 +35,48 @@ public class MonitoringQueryAdapter implements DailyMonitoringQuery {
     private final SaleJpaRepository saleRepository;
     private final CafeSessionJpaRepository sessionRepository;
     private final DebtJpaRepository debtRepository;
+    private final MonitoringVatQuery vatQuery;
 
     public MonitoringQueryAdapter(
             CustomerJpaRepository customerRepository,
             SaleJpaRepository saleRepository,
             CafeSessionJpaRepository sessionRepository,
-            DebtJpaRepository debtRepository
+            DebtJpaRepository debtRepository,
+            MonitoringVatQuery vatQuery
     ) {
         this.customerRepository = customerRepository;
         this.saleRepository = saleRepository;
         this.sessionRepository = sessionRepository;
         this.debtRepository = debtRepository;
+        this.vatQuery = vatQuery;
     }
 
     @Override
-    public List<DailyCustomerView> getDailyCustomers() {
-        LocalDate today = LocalDate.now();
-        LocalDateTime start = today.atStartOfDay();
-        LocalDateTime end = today.plusDays(1).atStartOfDay();
-        var sales = saleRepository.findBySoldAtBetween(start, end);
-        var sessions = sessionRepository.findByStartedAtBetween(start, end);
+    public List<DailyCustomerView> getDailyCustomers(LocalDateTime start, LocalDateTime endExclusive) {
+        var sales = saleRepository.findBySoldAtGreaterThanEqualAndSoldAtLessThan(start, endExclusive);
+        var sessions = sessionRepository.findByStartedAtGreaterThanEqualAndStartedAtLessThan(start, endExclusive);
         var openDebts = debtRepository.findByStatus("OPEN");
+        var salesByCustomer = sales.stream().collect(Collectors.groupingBy(sale -> sale.customerId));
+        var sessionsByCustomer = sessions.stream().collect(Collectors.groupingBy(session -> session.customerId));
+        var debtsByCustomer = openDebts.stream().collect(Collectors.groupingBy(debt -> debt.customerId));
+        var periodDebtsByCustomer = debtsInPeriod(openDebts, start, endExclusive).stream()
+                .collect(Collectors.groupingBy(debt -> debt.customerId));
+        var vatByCustomer = vatQuery.activity(sales, sessionRepository.findChargedSessions(start, endExclusive))
+                .collect(Collectors.groupingBy(VatActivityView::customerId));
+        var customerIds = new HashSet<>(salesByCustomer.keySet());
+        customerIds.addAll(sessionsByCustomer.keySet());
+        customerIds.addAll(periodDebtsByCustomer.keySet());
+        customerIds.addAll(vatByCustomer.keySet());
 
-        return customerRepository.findAll().stream()
-                .map(customer -> toDailyCustomerView(customer, sales, sessions, openDebts))
-                .filter(item -> item.purchasesTotal().compareTo(BigDecimal.ZERO) > 0
-                        || item.consumedMinutes() > 0
-                        || item.debtTotal().compareTo(BigDecimal.ZERO) > 0
-                        || !"Terminee".equals(item.sessionState()))
+        return customerRepository.findAllById(customerIds).stream()
+                .map(customer -> toDailyCustomerView(
+                        customer,
+                        salesByCustomer.getOrDefault(customer.id, List.of()),
+                        sessionsByCustomer.getOrDefault(customer.id, List.of()),
+                        periodDebtsByCustomer.getOrDefault(customer.id, List.of()),
+                        saleDebts(debtsByCustomer.getOrDefault(customer.id, List.of())),
+                        vatByCustomer.getOrDefault(customer.id, List.of())
+                ))
                 .sorted(Comparator.comparing(DailyCustomerView::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
@@ -69,76 +85,94 @@ public class MonitoringQueryAdapter implements DailyMonitoringQuery {
             CustomerJpaEntity customer,
             List<SaleJpaEntity> sales,
             List<CafeSessionJpaEntity> sessions,
-            List<DebtJpaEntity> openDebts
+            List<DebtJpaEntity> periodDebts,
+            Map<UUID, BigDecimal> saleDebts,
+            List<VatActivityView> vatActivity
     ) {
-        var customerSessions = sessions.stream().filter(session -> session.customerId.equals(customer.id)).toList();
-        var purchasesTotal = sales.stream()
-                .filter(sale -> sale.customerId.equals(customer.id))
-                .map(sale -> sale.totalAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        var debtTotal = openDebts.stream()
-                .filter(debt -> debt.customerId.equals(customer.id))
-                .map(debt -> debt.amount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
+        var vatAmounts = vatActivity.stream().map(VatActivityView::vatAmount).filter(Objects::nonNull).toList();
         return new DailyCustomerView(
                 customer.id,
                 customer.name,
                 "SUBSCRIBER".equals(customer.type) ? "Abonne" : "Client",
                 customer.remainingMinutes,
-                customerSessions.stream().mapToInt(session -> session.consumedMinutes == null ? 0 : session.consumedMinutes).sum(),
-                purchasesTotal,
-                debtTotal,
-                purchasesTotal.subtract(debtTotal),
-                resolveSessionState(customerSessions)
+                sessions.stream().mapToInt(session -> session.consumedMinutes == null ? 0 : session.consumedMinutes).sum(),
+                sales.stream().map(sale -> sale.totalAmount).reduce(BigDecimal.ZERO, BigDecimal::add),
+                debtTotal(periodDebts),
+                collectedTotal(sales, saleDebts),
+                resolveSessionState(sessions),
+                vatAmounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add),
+                vatActivity.size() - vatAmounts.size()
         );
     }
 
     @Override
-    public DailyCustomerActivityView getDailyCustomerActivity(UUID customerId) {
-        LocalDate today = LocalDate.now();
-        LocalDateTime start = today.atStartOfDay();
-        LocalDateTime end = today.plusDays(1).atStartOfDay();
-        return buildActivity(customerId, start, end);
+    public List<VatActivityView> getVatActivity(LocalDateTime start, LocalDateTime endExclusive) {
+        return vatActivity(start, endExclusive, false);
     }
 
-    private DailyCustomerActivityView buildActivity(UUID customerId, LocalDateTime start, LocalDateTime end) {
-        var customer = customerRepository.findById(customerId).orElseThrow(() -> new IllegalArgumentException("Customer not found"));
-        var sales = saleRepository.findBySoldAtBetween(start, end).stream()
-                .filter(sale -> sale.customerId.equals(customerId))
+    @Override
+    public List<VatActivityView> getVatReportActivity(LocalDateTime start, LocalDateTime endExclusive) {
+        return vatActivity(start, endExclusive, true);
+    }
+
+    private List<VatActivityView> vatActivity(LocalDateTime start, LocalDateTime endExclusive, boolean includeCategories) {
+        var sales = saleRepository.findBySoldAtGreaterThanEqualAndSoldAtLessThan(start, endExclusive);
+        var sessions = sessionRepository.findChargedSessions(start, endExclusive);
+        return vatQuery.activity(sales, sessions, includeCategories)
+                .sorted(Comparator.comparing(VatActivityView::purchasedAt).reversed()
+                        .thenComparing(VatActivityView::label, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(VatActivityView::customerId))
                 .toList();
-        var sessions = sessionRepository.findByStartedAtBetween(start, end).stream()
+    }
+
+    @Override
+    public DailyCustomerActivityView getDailyCustomerActivity(UUID customerId, LocalDateTime start, LocalDateTime endExclusive) {
+        var customer = customerRepository.findById(customerId).orElseThrow(() -> new IllegalArgumentException("Customer not found"));
+        var sales = saleRepository.findByCustomerIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(customerId, start, endExclusive);
+        var sessions = sessionRepository.findByStartedAtGreaterThanEqualAndStartedAtLessThan(start, endExclusive).stream()
                 .filter(session -> session.customerId.equals(customerId))
                 .toList();
-        var debts = debtRepository.findByStatus("OPEN").stream()
-                .filter(debt -> debt.customerId.equals(customerId))
+        var debts = debtRepository.findByCustomerId(customerId).stream()
+                .filter(debt -> "OPEN".equals(debt.status))
                 .toList();
-        Set<String> debtLabels = debts.stream()
-                .map(debt -> debt.label)
-                .collect(Collectors.toSet());
-
-        BigDecimal totalDebtCreated = debts.stream()
-                .map(debt -> debt.amount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal salesTotal = sales.stream()
-                .map(sale -> sale.totalAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal totalCollected = salesTotal.subtract(totalDebtCreated);
+        var saleDebts = saleDebts(debts);
 
         return new DailyCustomerActivityView(
                 customer.id,
                 customer.name,
                 sales.stream()
                         .sorted(Comparator.comparing((SaleJpaEntity sale) -> sale.soldAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed())
-                        .flatMap(sale -> sale.lines.stream().map(line -> toSaleActivity(sale, line, debtLabels.contains(debtLabelForSale(sale)))))
+                        .flatMap(sale -> sale.lines.stream().map(line -> toSaleActivity(sale, line, saleDebts.containsKey(sale.id))))
                         .toList(),
                 sessions.stream()
                         .sorted(Comparator.comparing((CafeSessionJpaEntity session) -> session.startedAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed())
                         .map(this::toSessionActivity)
                         .toList(),
-                totalCollected,
-                totalDebtCreated
+                collectedTotal(sales, saleDebts),
+                debtTotal(debtsInPeriod(debts, start, endExclusive))
         );
+    }
+
+    private List<DebtJpaEntity> debtsInPeriod(List<DebtJpaEntity> debts, LocalDateTime start, LocalDateTime endExclusive) {
+        return debts.stream()
+                .filter(debt -> !debt.createdAt.isBefore(start) && debt.createdAt.isBefore(endExclusive))
+                .toList();
+    }
+
+    private Map<UUID, BigDecimal> saleDebts(List<DebtJpaEntity> openDebts) {
+        return openDebts.stream()
+                .filter(debt -> debt.saleId != null)
+                .collect(Collectors.toMap(debt -> debt.saleId, debt -> debt.amount, BigDecimal::add));
+    }
+
+    private BigDecimal collectedTotal(List<SaleJpaEntity> sales, Map<UUID, BigDecimal> saleDebts) {
+        return sales.stream()
+                .map(sale -> sale.totalAmount.subtract(saleDebts.getOrDefault(sale.id, BigDecimal.ZERO)))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private BigDecimal debtTotal(List<DebtJpaEntity> debts) {
+        return debts.stream().map(debt -> debt.amount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private SaleActivityView toSaleActivity(SaleJpaEntity sale, SaleLineJpaEntity line, boolean debt) {
@@ -176,19 +210,6 @@ public class MonitoringQueryAdapter implements DailyMonitoringQuery {
 
     private String format(LocalDateTime value) {
         return value == null ? "-" : DateTimeLabelFormatter.format(value);
-    }
-
-    private String debtLabelForSale(SaleJpaEntity sale) {
-        return switch (sale.type) {
-            case "PRODUCTS" -> sale.lines.stream()
-                    .map(line -> line.quantity + " x " + line.label)
-                    .reduce((left, right) -> left + ", " + right)
-                    .map(label -> label + " du " + format(sale.soldAt))
-                    .orElse("Vente produits du " + format(sale.soldAt));
-            case "SUBSCRIPTION" -> "Vente abonnement du " + format(sale.soldAt);
-            case "CONNECTION_TIME" -> "Vente temps du " + format(sale.soldAt);
-            default -> "Vente du " + format(sale.soldAt);
-        };
     }
 
 }

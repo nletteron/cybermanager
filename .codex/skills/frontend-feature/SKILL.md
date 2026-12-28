@@ -1,3 +1,8 @@
+---
+name: frontend-feature
+description: Implémenter ou modifier une feature Angular CyberManager, notamment ses pages, formulaires, types, services HTTP et interactions avec l'API REST.
+---
+
 # Skill: frontend-feature
 
 ## Purpose
@@ -74,7 +79,9 @@ Utiliser aussi `frontend-design-system` des qu'il faut construire ou refondre un
    - utiliser `signals`, `valueChanges` ou un state local explicite pour les filtres instantanes
    - faire reagir les filtres operationnels des les premieres lettres quand le flux l'exige
    - normaliser les valeurs avant sauvegarde sur les pages de configuration
-   - afficher un retour utilisateur apres enregistrement ou action critique
+   - Relier les signaux de résultat d'opération à `[appResultMessage]` sur un `ng-container` avec `ResultMessageDirective`. Utiliser `resultKind="success"` pour les confirmations. La directive retire son message à sa destruction. En cas de publication directe via `ResultMessagesService`, utiliser un identifiant par message et gérer sa fermeture lors de la destruction de son propriétaire.
+   - Vérifier que les notifications ne prennent aucune place dans la page, conformément à `frontend-design-system`.
+   - Pour une liste qui applique ses filtres à la demande et propose un export, conserver les critères du dernier chargement réussi. Exporter avec ces critères. En cas de saisie incomplète ou d'échec du chargement, conserver la cohérence entre les résultats encore affichés et les critères exportés.
    - journaliser les traitements UI difficiles : transformation de donnees, synchronisation d'etat, normalisation, calculs derives
 
 6. Connecter le frontend au backend :
@@ -88,10 +95,12 @@ Utiliser aussi `frontend-design-system` des qu'il faut construire ou refondre un
    - typage TypeScript
    - appels API coherents
    - comportements de formulaire et de filtre
+   - Pour une création ou une refonte visuelle, appliquer la vérification responsive de [frontend-design-system](../frontend-design-system/SKILL.md#verification-checklist), qui compare la présentation desktop en Full HD et aux résolutions supérieures et vérifie l'adaptation sur les fenêtres plus étroites.
    - absence de regression sur les interactions critiques existantes
    - absence de stockage navigateur pour les donnees applicatives interdites
    - logs utiles et sans donnee sensible quand la feature l'exige
    - build Angular si possible
+   - Sous PowerShell, si la politique d'exécution bloque le lanceur `npm.ps1`, utiliser `npm.cmd run build` et `npm.cmd test -- --watch=false` depuis `frontend`. Pour démarrer les services locaux sous Windows, voir les [lanceurs du projet](../../../configuration/dev/README.md#scripts-windows).
 
 8. Mettre a jour la documentation de feature si le comportement utilisateur livre a evolue.
 

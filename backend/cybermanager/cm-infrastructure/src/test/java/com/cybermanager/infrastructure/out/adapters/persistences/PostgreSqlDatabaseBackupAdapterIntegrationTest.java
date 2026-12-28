@@ -1,5 +1,6 @@
 package com.cybermanager.infrastructure.out.adapters.persistences;
 
+import com.cybermanager.application.ports.database.DumpResource;
 import com.cybermanager.application.services.shared.BusinessException;
 import com.cybermanager.domain.exceptions.BusinessErrorCode;
 import com.cybermanager.domain.exceptions.BusinessErrorType;
@@ -14,7 +15,6 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class PostgreSqlDatabaseBackupAdapterIntegrationTest {
@@ -44,7 +44,7 @@ class PostgreSqlDatabaseBackupAdapterIntegrationTest {
                         .thenReturn("old.dump|10|1000\nnew.dump|20|2000\ninvalid name.dump|30|3000\n"))) {
             var result = adapter("/backups").list();
 
-            assertEquals(List.of("new.dump", "old.dump"), result.stream().map(resource -> resource.fileName()).toList());
+            assertEquals(List.of("new.dump", "old.dump"), result.stream().map(DumpResource::fileName).toList());
             verify(runners.constructed().getFirst()).execute(anyList(), isNull(), eq(BusinessErrorCode.DATABASE_DUMP_LIST_FAILED));
         }
     }
@@ -101,9 +101,10 @@ class PostgreSqlDatabaseBackupAdapterIntegrationTest {
     @Test
     void shouldStreamDownloadFromContainer() throws Exception {
         byte[] bytes = new byte[]{0, 1, (byte) 255};
-        try (var runners = mockConstruction(PostgreSqlContainerCommands.class, (runner, context) -> {
+        try (var downloadStream = new ByteArrayInputStream(bytes);
+             var runners = mockConstruction(PostgreSqlContainerCommands.class, (runner, context) -> {
             when(runner.execute(anyList(), isNull(), eq(BusinessErrorCode.DATABASE_DUMP_METADATA_FAILED))).thenReturn("3|1700000000");
-            when(runner.open(anyList(), eq(BusinessErrorCode.DATABASE_DUMP_READ_FAILED))).thenReturn(new ByteArrayInputStream(bytes));
+            when(runner.open(anyList(), eq(BusinessErrorCode.DATABASE_DUMP_READ_FAILED))).thenReturn(downloadStream);
         })) {
             var downloaded = adapter("/backups").read("manual.dump");
 

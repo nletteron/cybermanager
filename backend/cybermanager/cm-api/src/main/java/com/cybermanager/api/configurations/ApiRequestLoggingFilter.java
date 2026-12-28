@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.ContentCachingRequestWrapper;
@@ -25,9 +26,9 @@ public class ApiRequestLoggingFilter extends OncePerRequestFilter {
     private static final int MAX_PAYLOAD_LENGTH = 1_500;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
+    protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull FilterChain filterChain) throws ServletException, IOException {
 
-        ContentCachingRequestWrapper wrappedRequest = new ContentCachingRequestWrapper(request);
+        ContentCachingRequestWrapper wrappedRequest = new ContentCachingRequestWrapper(request, MAX_PAYLOAD_LENGTH);
         ContentCachingResponseWrapper wrappedResponse = new ContentCachingResponseWrapper(response);
         String correlationId = resolveCorrelationId(request);
         long startedAt = System.currentTimeMillis();
@@ -73,10 +74,14 @@ public class ApiRequestLoggingFilter extends OncePerRequestFilter {
 
     private void logPayloads(String correlationId, ContentCachingRequestWrapper request, ContentCachingResponseWrapper response) {
         if (LOGGER.isDebugEnabled()) {
+            byte[] requestBody = request.getContentAsByteArray();
+            String requestPayload = requestBody.length >= MAX_PAYLOAD_LENGTH
+                    ? "<payload truncated>"
+                    : extractPayload(requestBody, request.getCharacterEncoding(), request.getContentType());
             LOGGER.debug(
                     "API request payload correlationId={} body={}",
                     correlationId,
-                    extractPayload(request.getContentAsByteArray(), request.getCharacterEncoding(), request.getContentType())
+                    requestPayload
             );
             LOGGER.debug(
                     "API response payload correlationId={} body={}",

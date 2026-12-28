@@ -5,12 +5,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import type { DayCustomerHistory, ReportingCustomerDetail } from '../models/reporting.models';
 import { ReportingApiService } from '../services/reporting-api.service';
 
 @Component({
   selector: 'app-reporting-page',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ResultMessageDirective],
   template: `
     <section class="page">
       <header class="hero">
@@ -26,7 +27,7 @@ import { ReportingApiService } from '../services/reporting-api.service';
         </div>
       </header>
 
-      <p class="error" *ngIf="error()">{{ error() }}</p>
+      <ng-container [appResultMessage]="error()" />
 
       <form class="filters-grid collapsible report-filters" [class.is-collapsed]="!showFilters()" [formGroup]="form">
         <label class="field">

@@ -32,7 +32,8 @@ public class GetConnectionPricingUseCase {
                 tier.durationMinutes(),
                 tier.price().amount(),
                 tier.createdAt(),
-                tier.updatedAt()
+                tier.updatedAt(),
+                tier.vatRate()
         );
     }
 

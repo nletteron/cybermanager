@@ -5,7 +5,6 @@ import com.cybermanager.domain.ports.customer.DebtRepository;
 import com.cybermanager.domain.ports.customer.GeneratedArchiveFileRepository;
 import com.cybermanager.domain.ports.sales.SaleRepository;
 import com.cybermanager.domain.ports.session.CafeSessionRepository;
-import com.cybermanager.domain.ports.subscription.SubscriptionOfferRepository;
 
 import static org.mockito.Mockito.mock;
 
@@ -15,7 +14,6 @@ final class CustomerUseCaseTestSupport {
     final SaleRepository saleRepository = mock(SaleRepository.class);
     final DebtRepository debtRepository = mock(DebtRepository.class);
     final CafeSessionRepository sessionRepository = mock(CafeSessionRepository.class);
-    final SubscriptionOfferRepository subscriptionOfferRepository = mock(SubscriptionOfferRepository.class);
     final GeneratedArchiveFileRepository generatedArchiveFileRepository = mock(GeneratedArchiveFileRepository.class);
 
     private CustomerUseCaseTestSupport() {
@@ -28,10 +26,8 @@ final class CustomerUseCaseTestSupport {
     SearchCustomerArchiveCandidatesUseCase searchArchiveCandidatesUseCase() {
         return new SearchCustomerArchiveCandidatesUseCase(
                 customerRepository,
-                subscriptionOfferRepository,
                 saleRepository,
                 debtRepository,
-                generatedArchiveFileRepository,
                 sessionRepository
         );
     }
@@ -39,7 +35,6 @@ final class CustomerUseCaseTestSupport {
     ArchiveCustomersUseCase archiveCustomersUseCase() {
         return new ArchiveCustomersUseCase(
                 customerRepository,
-                subscriptionOfferRepository,
                 saleRepository,
                 debtRepository,
                 generatedArchiveFileRepository,
@@ -50,11 +45,8 @@ final class CustomerUseCaseTestSupport {
     ExportCustomerDebtReportUseCase exportCustomerDebtReportUseCase() {
         return new ExportCustomerDebtReportUseCase(
                 customerRepository,
-                subscriptionOfferRepository,
-                saleRepository,
                 debtRepository,
-                generatedArchiveFileRepository,
-                sessionRepository
+                generatedArchiveFileRepository
         );
     }
 

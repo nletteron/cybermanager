@@ -76,7 +76,7 @@ Permettre la consultation d'un historique structure par jour ou plage de dates, 
 - le tableau affiche au minimum `Client`, `Type`, `Temps`, `Montant`, `Dette`, `Etat`
 - un bouton `Detail` ouvre le detail d'un client dans la colonne de droite
 - la colonne de detail a droite reste compacte et n'est pas etiree par la liste
-- les erreurs et etats vides sont rendus visiblement
+- Les résultats vides sont indiqués dans la page. Les erreurs de chargement utilisent la [zone de notifications partagée](F-019-frontend-crud-filter-and-panel-standardization.md).
 
 ## Criteres d'acceptation
 

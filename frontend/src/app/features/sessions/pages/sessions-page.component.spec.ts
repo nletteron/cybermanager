@@ -5,6 +5,7 @@ import { AppLoggerService } from '../../../core/services/app-logger.service';
 import { CustomersApiService } from '../../customers/services/customers-api.service';
 import type { Customer, CustomerDetails } from '../../customers/models/customer.models';
 import { ProductsApiService } from '../../products/services/products-api.service';
+import type { Sale } from '../../sales/models/sales.models';
 import { SalesApiService } from '../../sales/services/sales-api.service';
 import { SubscriptionOffersApiService } from '../../subscriptions/services/subscription-offers-api.service';
 import type { CafeSession } from '../models/session.models';
@@ -25,6 +26,7 @@ describe('SessionsPageComponent table controls', () => {
 
   const current = vi.fn(() => of({ sessions }));
   const start = vi.fn(() => of(sessions[0]));
+  const subscriptionSale = vi.fn<SalesApiService['subscriptionSale']>();
   let persistedPreference: SessionDisplayPreference | null = null;
   const displayPreference = vi.fn(() => of<SessionDisplayPreference | null>(persistedPreference));
   const configureDisplayPreference = vi.fn((groupEntries: boolean) => {
@@ -48,6 +50,7 @@ describe('SessionsPageComponent table controls', () => {
   beforeEach(async () => {
     current.mockReturnValue(of({ sessions }));
     start.mockClear();
+    subscriptionSale.mockReset();
     persistedPreference = null;
     displayPreference.mockReset().mockImplementation(() => of(persistedPreference));
     configureDisplayPreference.mockReset().mockImplementation((groupEntries: boolean) => {
@@ -75,7 +78,7 @@ describe('SessionsPageComponent table controls', () => {
         } },
         { provide: SubscriptionOffersApiService, useValue: { search: () => of([]) } },
         { provide: ProductsApiService, useValue: { search: () => of([]) } },
-        { provide: SalesApiService, useValue: { get: saleGet, pricing: () => of({ tiers: [] }) } },
+        { provide: SalesApiService, useValue: { get: saleGet, pricing: () => of({ tiers: [] }), subscriptionSale } },
         { provide: AppLoggerService, useValue: { info: vi.fn(), debug: vi.fn(), warn: vi.fn() } },
       ],
     }).compileComponents();
@@ -185,6 +188,29 @@ describe('SessionsPageComponent table controls', () => {
     expect(element.textContent).not.toContain('Convertir');
   });
 
+  it('updates session states and removes paid rows without recreating the remaining rows', () => {
+    const { fixture, element } = setup();
+    const page = fixture.componentInstance;
+    const aliceSelector = '.session-row[aria-controls="session-detail-1"]';
+    const bobSelector = '.session-row[aria-controls="session-detail-3"]';
+    const aliceRow = element.querySelector(aliceSelector);
+
+    page.current.update((items) => items.map((item) => item.sessionId === '1' ? { ...item, paused: true } : item));
+    fixture.detectChanges();
+
+    expect(element.querySelector(aliceSelector)).toBe(aliceRow);
+    expect(aliceRow?.querySelector('.inline-state')?.textContent).toBe('Pause');
+
+    current.mockReturnValueOnce(of({
+      sessions: page.current().filter((item) => item.sessionId !== '3').map((item) => ({ ...item })),
+    }));
+    page.reload();
+    fixture.detectChanges();
+
+    expect(element.querySelector(bobSelector)).toBeNull();
+    expect(element.querySelector(aliceSelector)).toBe(aliceRow);
+  });
+
   it('searches all clients and selects a subscriber without creating a new customer', async () => {
     customerSearch.mockReturnValue(of(customers));
     const { fixture, element } = setup();
@@ -204,12 +230,23 @@ describe('SessionsPageComponent table controls', () => {
     expect(page.selectedCustomer()).toBeNull();
   });
 
-  it('shows filters immediately and keeps the client search in the left panel', () => {
+  it('shows the client search and filters above the session table', () => {
     const { fixture, element } = setup();
+    const controls = element.querySelector('.session-controls')!;
+    const filters = controls.querySelector('#current-session-filters')!;
+    const toggle = controls.querySelector<HTMLButtonElement>('.filter-toggle')!;
+
     expect(fixture.componentInstance.showCurrentFilters()).toBe(true);
-    expect(element.querySelector('.filters-grid')?.classList.contains('is-collapsed')).toBe(false);
-    expect(element.querySelector('.grid')?.firstElementChild?.querySelector('.client-search-form')).not.toBeNull();
-    expect(element.querySelector('.grid')?.lastElementChild?.querySelector('.current-section')).not.toBeNull();
+    expect(controls.querySelector('.client-search-form')).not.toBeNull();
+    expect(filters.classList.contains('is-collapsed')).toBe(false);
+    expect(controls.nextElementSibling?.querySelector('.current-section .table')).not.toBeNull();
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(filters.hasAttribute('inert')).toBe(true);
+    expect(controls.querySelector('.client-search-form')?.closest('[inert]')).toBeNull();
   });
 
   it('toggles details by clicking session cells and keeps other details open', () => {
@@ -310,6 +347,45 @@ describe('SessionsPageComponent table controls', () => {
     fixture.detectChanges();
     expect(element.querySelectorAll('.detail-row')).toHaveLength(1);
     expect(page.expandedSessionIds().has('2')).toBe(true);
+  });
+
+  it('submits the selected subscription once and waits for an actual sale confirmation', () => {
+    const { fixture, element, click } = setup();
+    const page = fixture.componentInstance;
+    const response = new Subject<Sale>();
+    subscriptionSale.mockReturnValueOnce(response);
+    page.offers.set([{ offerId: 'offer-1', name: 'Forfait', includedMinutes: 60, price: 5, vatRate: 0, status: 'ACTIVE' }]);
+    click('.session-row[aria-controls="session-detail-1"] button[aria-label="Vendre un abonnement"]');
+
+    const select = element.querySelector<HTMLSelectElement>('select[formControlName="subscriptionOfferId"]')!;
+    const submit = element.querySelector<HTMLButtonElement>('.confirm-modal button[type="submit"]')!;
+    expect(submit.disabled).toBe(true);
+    select.value = 'offer-1';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    submit.click();
+    submit.click();
+    fixture.detectChanges();
+    expect(subscriptionSale).toHaveBeenCalledExactlyOnceWith({
+      customerId: '1', sessionId: '1', subscriptionOfferId: 'offer-1', createDebt: false,
+    });
+    expect(submit.disabled).toBe(true);
+
+    response.next(null!);
+    response.complete();
+    fixture.detectChanges();
+    expect(page.error()).toContain('Le serveur n’a pas confirmé la vente');
+    expect(select.value).toBe('offer-1');
+    expect(submit.disabled).toBe(false);
+
+    subscriptionSale.mockReturnValueOnce(of({
+      saleId: 'sale-1', customerId: '1', type: 'SUBSCRIPTION', totalAmount: 5, soldAt: '2026-11-02T10:15:00Z', lines: [],
+    }));
+    submit.click();
+    fixture.detectChanges();
+    expect(page.saleTargetSession()).toBeNull();
+    expect(page.notice()).toBe('Vente d’abonnement enregistrée.');
   });
 
   it('restores the database grouping choice after leaving the page and applies it to every session', () => {

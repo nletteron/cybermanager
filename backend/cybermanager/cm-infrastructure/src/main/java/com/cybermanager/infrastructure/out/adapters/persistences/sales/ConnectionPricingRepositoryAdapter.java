@@ -58,6 +58,7 @@ public class ConnectionPricingRepositoryAdapter implements ConnectionPricingRepo
         entity.grid = grid;
         entity.durationMinutes = tier.durationMinutes();
         entity.price = tier.price().amount();
+        entity.vatRate = tier.vatRate();
         entity.createdAt = now;
         entity.updatedAt = now;
 
@@ -81,7 +82,8 @@ public class ConnectionPricingRepositoryAdapter implements ConnectionPricingRepo
                 entity.durationMinutes,
                 new Money(entity.price),
                 entity.createdAt,
-                entity.updatedAt
+                entity.updatedAt,
+                entity.vatRate
         );
     }
 

@@ -1,6 +1,5 @@
 package com.cybermanager.application.usecases.sales;
 
-import com.cybermanager.domain.ports.catalog.ProductRepository;
 import com.cybermanager.domain.ports.customer.CustomerRepository;
 import com.cybermanager.domain.ports.customer.DebtRepository;
 import com.cybermanager.domain.ports.sales.ConnectionPricingRepository;
@@ -14,7 +13,6 @@ final class SalesUseCaseTestSupport {
 
     final SaleRepository saleRepository = mock(SaleRepository.class);
     final ConnectionPricingRepository pricingRepository = mock(ConnectionPricingRepository.class);
-    final ProductRepository productRepository = mock(ProductRepository.class);
     final SubscriptionOfferRepository offerRepository = mock(SubscriptionOfferRepository.class);
     final CustomerRepository customerRepository = mock(CustomerRepository.class);
     final DebtRepository debtRepository = mock(DebtRepository.class);
@@ -31,9 +29,6 @@ final class SalesUseCaseTestSupport {
         return new CreateConnectionTimeSaleUseCase(
                 saleRepository,
                 pricingRepository,
-                productRepository,
-                offerRepository,
-                customerRepository,
                 debtRepository,
                 sessionRepository
         );
@@ -41,21 +36,13 @@ final class SalesUseCaseTestSupport {
 
     ConfigureConnectionPricingUseCase configureConnectionPricingUseCase() {
         return new ConfigureConnectionPricingUseCase(
-                saleRepository,
-                pricingRepository,
-                productRepository,
-                offerRepository,
-                customerRepository,
-                debtRepository,
-                sessionRepository
+                pricingRepository
         );
     }
 
     DeleteSubscriptionSaleUseCase deleteSubscriptionSaleUseCase() {
         return new DeleteSubscriptionSaleUseCase(
                 saleRepository,
-                pricingRepository,
-                productRepository,
                 offerRepository,
                 customerRepository,
                 debtRepository,
@@ -66,8 +53,6 @@ final class SalesUseCaseTestSupport {
     CreateSubscriptionSaleUseCase createSubscriptionSaleUseCase() {
         return new CreateSubscriptionSaleUseCase(
                 saleRepository,
-                pricingRepository,
-                productRepository,
                 offerRepository,
                 customerRepository,
                 debtRepository,

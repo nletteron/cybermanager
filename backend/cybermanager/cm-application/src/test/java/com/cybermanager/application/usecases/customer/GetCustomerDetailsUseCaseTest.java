@@ -6,10 +6,7 @@ import com.cybermanager.domain.businessobjects.customer.DebtRecord;
 import com.cybermanager.domain.businessobjects.sales.Sale;
 import com.cybermanager.domain.ports.customer.CustomerRepository;
 import com.cybermanager.domain.ports.customer.DebtRepository;
-import com.cybermanager.domain.ports.customer.GeneratedArchiveFileRepository;
 import com.cybermanager.domain.ports.sales.SaleRepository;
-import com.cybermanager.domain.ports.session.CafeSessionRepository;
-import com.cybermanager.domain.ports.subscription.SubscriptionOfferRepository;
 import com.cybermanager.domain.queries.customer.GetCustomerDetailsQuery;
 import com.cybermanager.domain.valueobjects.sales.SaleLine;
 import com.cybermanager.domain.valueobjects.sales.SaleType;
@@ -36,8 +33,7 @@ class GetCustomerDetailsUseCaseTest {
         var customers = mock(CustomerRepository.class);
         var sales = mock(SaleRepository.class);
         var debts = mock(DebtRepository.class);
-        var useCase = new GetCustomerDetailsUseCase(customers, mock(SubscriptionOfferRepository.class), sales,
-                debts, mock(GeneratedArchiveFileRepository.class), mock(CafeSessionRepository.class));
+        var useCase = new GetCustomerDetailsUseCase(customers, sales, debts);
         var customer = Customer.createWalkIn("Alice");
         var time = LocalDateTime.parse("2026-11-02T10:00:00");
         var lines = List.of(new SaleLine("Produit 1", 1, Money.of("2"), Money.of("2")));
@@ -63,8 +59,7 @@ class GetCustomerDetailsUseCaseTest {
         var customers = mock(CustomerRepository.class);
         var sales = mock(SaleRepository.class);
         var debts = mock(DebtRepository.class);
-        var useCase = new GetCustomerDetailsUseCase(customers, mock(SubscriptionOfferRepository.class), sales,
-                debts, mock(GeneratedArchiveFileRepository.class), mock(CafeSessionRepository.class));
+        var useCase = new GetCustomerDetailsUseCase(customers, sales, debts);
         var customer = Customer.createWalkIn("Alice");
         var product = Sale.create(customer.id(), SaleType.PRODUCTS, LocalDateTime.now(),
                 List.of(new SaleLine("Produit", 3, Money.of("2"), Money.of("6"))), Money.of("6"));

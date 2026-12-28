@@ -32,7 +32,7 @@ class DebtRepositoryAdapterIntegrationTest extends AbstractCybermanagerJpaTest {
         adapter.deleteByCustomerIds(List.of(customerId));
 
         assertEquals(1, openDebts.size());
-        assertEquals(DebtStatus.OPEN, openDebts.get(0).status());
+        assertEquals(DebtStatus.OPEN, openDebts.getFirst().status());
         assertTrue(adapter.findByCustomerId(customerId).isEmpty());
     }
 

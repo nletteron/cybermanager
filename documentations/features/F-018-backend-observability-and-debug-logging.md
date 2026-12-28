@@ -60,6 +60,9 @@ Tracer les appels entrants de l'API, les points d'orchestration importants, les 
 - filtres, interceptors ou adapters de journalisation des appels HTTP
 - adaptateurs de persistance ou clients externes journalisant les anomalies utiles
 - aucune fuite d'information sensible dans les traces techniques
+- le cache du corps des requetes HTTP est borne a 1 500 octets ; cette limite concerne uniquement la journalisation, jamais la charge utile transmise au controller
+- lorsqu'une requete atteint cette limite, le log du corps est remplace par `<payload truncated>` : une copie partielle de JSON ne doit pas exposer un secret dont la valeur serait coupee avant sa fin
+- Le Compose de production utilise le pilote Docker `json-file` pour PostgreSQL, Auth, CyberManager et le frontend, avec une limite de 10 Mo par fichier et de 30 fichiers par conteneur.
 
 ### API
 - GET /api/...

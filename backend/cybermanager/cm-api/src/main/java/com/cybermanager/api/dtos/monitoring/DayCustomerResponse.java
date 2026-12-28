@@ -12,7 +12,9 @@ public record DayCustomerResponse(
         BigDecimal purchasesTotal,
         BigDecimal debtTotal,
         BigDecimal collectedTotal,
-        String state
+        String state,
+        BigDecimal vatTotal,
+        long missingVatCount
 ) {
 
 }

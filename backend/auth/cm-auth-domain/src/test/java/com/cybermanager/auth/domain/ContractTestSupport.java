@@ -143,7 +143,7 @@ public final class ContractTestSupport {
                     constructor.setAccessible(true);
                     result = constructor.newInstance(values);
                 } catch (ReflectiveOperationException | IllegalArgumentException exception) {
-                    result = null;
+                    // Try the next constructor; result remains null.
                 }
             }
         }

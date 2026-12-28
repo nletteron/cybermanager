@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
+import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import { CmButtonComponent, CmInputComponent, CmSelectComponent, CmTextareaComponent } from '../../../shared/components/design-system';
 import type { Product } from '../models/product.models';
 import { ProductsApiService } from '../services/products-api.service';
@@ -11,7 +12,7 @@ import { CategoriesApiService } from '../../categories/services/categories-api.s
 
 @Component({
   selector: 'app-products-page',
-  imports: [CommonModule, ReactiveFormsModule, CmButtonComponent, CmInputComponent, CmSelectComponent, CmTextareaComponent],
+  imports: [CommonModule, ReactiveFormsModule, CmButtonComponent, CmInputComponent, CmSelectComponent, CmTextareaComponent, ResultMessageDirective],
   template: `
     <section class="page crud-page products-page">
       <header class="hero">
@@ -21,7 +22,7 @@ import { CategoriesApiService } from '../../categories/services/categories-api.s
         </div>
       </header>
 
-      <p class="error" *ngIf="error()">{{ error() }}</p>
+      <ng-container [appResultMessage]="error()" />
 
       <div class="toolbar crud-toolbar">
         <div class="section-title-group">

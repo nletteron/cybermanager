@@ -37,6 +37,7 @@ Permettre, apres arret d'une session, d'ajouter des ventes rattachees a cette se
   - le temps de depassement couvert n'est plus facture comme connexion
   - le credit final du client abonne doit retirer le temps deja consomme au-dela de l'ancien credit
 - une vente ou un paiement ne doit pas utiliser une liste locale obsolete d'offres ou de produits si le catalogue a ete modifie
+- La clôture d'une session payée ou transférée en dette conserve la TVA du temps facturé selon la grille appliquée. La date de l'opération détermine sa période dans le [rapport de TVA](F-027-vat-report.md).
 
 ## Backend
 
@@ -80,6 +81,7 @@ Permettre, apres arret d'une session, d'ajouter des ventes rattachees a cette se
 
 - l'ouverture de la modale produit recharge le catalogue produit actif
 - l'ouverture de la modale abonnement recharge les offres actives
+- Dans la modale de vente d’abonnement, le bouton d’enregistrement indique que la demande est en cours. Une réponse confirmée ferme la modale et affiche une confirmation. Si la vente ne peut pas être confirmée, la sélection reste disponible et un message indique le problème.
 - l'ouverture de la modale de paiement recharge les offres actives
 - la modale de paiement affiche un recapitulatif de calcul :
   - credit client disponible
