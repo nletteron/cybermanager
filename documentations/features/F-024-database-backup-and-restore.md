@@ -52,7 +52,7 @@ Exporter la base, importer des dumps, consulter les dumps disponibles et restaur
 - creation de l'archive par `pg_dump --file` dans le conteneur ; liste, import et restauration depuis ce meme stockage
 - telechargement en flux depuis le conteneur, sans copie de dump sur le disque de l'API ; diagnostics journalises sans mot de passe
 - repertoire interne configurable par `CM_DATABASE_DUMP_DIR`, par defaut `/var/lib/postgresql/dumps`, dans un montage persistant dedie et distinct du volume des donnees PostgreSQL
-- repertoire hote externalise par `CM_DATABASE_DUMP_HOST_DIR` : `configuration/dev/dumps` par defaut en developpement Windows, chemin absolu configurable en production Linux (par exemple `/srv/cybermanager/dumps`)
+- repertoire hote externalise par `CM_DATABASE_DUMP_HOST_DIR` : `configuration/dev/dumps` par defaut en developpement et `dumps/` dans le dossier installe en production, avec possibilite de fournir un chemin absolu
 - livraison Docker de production dans `configuration/prod` : client Docker dans l'image de l'API metier, montage du socket du moteur et groupe supplementaire configurable par `CM_DOCKER_GID` ; donnees PostgreSQL et dumps conservent des stockages persistants distincts
 
 ### API

@@ -1,126 +1,102 @@
 # Livraison Docker de production
 
-Ce dossier livre quatre images : Angular/Nginx, Auth, API métier et PostgreSQL 16. Docker et Compose v2 suffisent sur le serveur ; Java, Maven et Node.js sont utilisés dans les étapes de construction des images.
+## Générer la livraison
 
-## Images et configuration
-
-| Image | Dockerfile | Contenu / port interne |
-| --- | --- | --- |
-| `${CM_IMAGE_PREFIX}-front:${CM_IMAGE_TAG}` | `frontend/Dockerfile` | Build Angular, Nginx, proxy des API ; `80`. |
-| `${CM_IMAGE_PREFIX}-auth:${CM_IMAGE_TAG}` | `auth/Dockerfile` | Build Maven, runtime Java 21 ; `8081`. |
-| `${CM_IMAGE_PREFIX}-api:${CM_IMAGE_TAG}` | `cybermanager/Dockerfile` | Build Maven, runtime Java 21, client Docker des sauvegardes ; `8082`. |
-| `${CM_IMAGE_PREFIX}-db:${CM_IMAGE_TAG}` | `database/Dockerfile` | PostgreSQL 16, extensions, configuration et outils de dump ; `5432`. |
-
-Auth et l'API métier tournent avec l'utilisateur `application` (UID/GID `10001`). Aucun secret, YAML ou script Flyway n'est intégré dans leurs JAR ou images. Les tests sont exécutés séparément en CI : les builds Docker backend utilisent `-Dmaven.test.skip=true`.
-
-Les quatre services partagent un réseau Docker. Seul Nginx publie un port sur l'hôte. Les contrôles de santé imposent l'ordre PostgreSQL → Auth → API métier → frontend ; les contrôles backend vérifient l'ouverture du port HTTP après l'initialisation Spring. Voir le [fonctionnement de `service_healthy`](https://docs.docker.com/compose/how-tos/startup-order/).
-
-## Première installation
-
-Depuis la racine du dépôt, copier le modèle d'environnement et créer le dossier des dumps.
-
-Linux :
-
-```bash
-cp configuration/prod/.env.example configuration/prod/.env
-mkdir -p /srv/cybermanager/dumps
-stat -c '%g' /var/run/docker.sock
-```
-
-Windows avec Docker Desktop en mode conteneurs Linux :
+Sur le poste de build, prévoir Docker Desktop en mode conteneurs Linux, Maven et Java 21. Depuis la racine du dépôt, exécuter dans PowerShell le script de livraison.
 
 ```powershell
-Copy-Item configuration/prod/.env.example configuration/prod/.env
-New-Item -ItemType Directory -Force D:/cybermanager/dumps
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File configuration/prod/build-release.ps1
 ```
 
-Modifier `.env` avant de continuer :
+Git conserve la structure de `packages/cybermanager`, y compris les dossiers vides, les modèles de configuration et les lanceurs. Le script complète ce dossier après un clonage en générant l’archive Docker et son manifeste. Ces deux fichiers, les secrets locaux, les dumps et les journaux restent hors Git. Pour conserver plusieurs livraisons, ajouter `-OutputDirectory` avec un chemin encore libre. Les postes cibles doivent pouvoir exécuter l’architecture des images construites.
 
-- remplacer `CM_DB_PASSWORD` et `CM_JWT_SECRET` (secret JWT aléatoire d'au moins 32 octets) ;
-- adapter `CM_DATABASE_DUMP_HOST_DIR` au chemin absolu existant sur l'hôte Docker ;
-- renseigner `CM_DOCKER_GID` avec le groupe numérique du socket sous Linux (`0` généralement sous Docker Desktop) ;
-- choisir `CM_IMAGE_TAG` et, pour un registre, `CM_IMAGE_PREFIX`, par exemple `registry.example.com/cybermanager`.
+| Image | Source du tag | Port interne |
+| --- | --- | --- |
+| `cybermanager-front` | `version` dans `frontend/package.json` | 80 |
+| `cybermanager-auth` | Version Maven effective du module `cm-auth-api` | 8081 |
+| `cybermanager-api` | Version Maven effective du module `cm-api` | 8082 |
+| `cybermanager-db` | Tag de l’image de base dans `database/Dockerfile` | 5432 |
 
-Les dossiers montés doivent être accessibles aux processus des conteneurs. L'API métier utilise le socket Docker pour exécuter les sauvegardes dans le conteneur PostgreSQL ; ce montage lui donne accès au moteur Docker de l'hôte.
+Le script exporte les quatre images dans une archive Docker. Le manifeste enregistre leur référence et leur identifiant. Le lanceur vérifie ces identifiants avant chaque démarrage et importe l’archive dès qu’une image manque ou diffère.
 
-Les commandes suivantes fonctionnent sous PowerShell et Bash :
+## Installer sur un poste Windows
 
-```sh
-docker compose --env-file configuration/prod/.env -f configuration/prod/docker-compose.yml config --quiet
-docker compose --env-file configuration/prod/.env -f configuration/prod/docker-compose.yml up -d --build --wait --wait-timeout 240
-docker compose --env-file configuration/prod/.env -f configuration/prod/docker-compose.yml ps
+1. Installer et initialiser Docker Desktop en mode conteneurs Linux.
+2. Copier le dossier complet `packages/cybermanager` sur le Bureau ou dans un autre dossier local accessible à Docker Desktop. Il contient les fichiers nécessaires au lancement.
+3. Double-cliquer sur `demarrer.cmd`. Le lanceur ouvre CyberManager dans le navigateur par défaut dès que les services sont prêts. L’adresse par défaut est [http://127.0.0.1:8080](http://127.0.0.1:8080).
+
+```text
+cybermanager/
+  demarrer.cmd
+  demarrer.ps1
+  docker-compose.yml
+  README.md
+  images/
+    cybermanager.tar
+    manifest.json
+  configurations/
+    .env.example
+    .env                      # créé au premier démarrage
+    auth/
+    cybermanager/
+    database/
+    frontend/
+  logs/
+    auth/auth.log
+    cybermanager/api.log
+    frontend/access.log
+    frontend/error.log
+  dumps/
 ```
 
-Ouvrir http://localhost:8080 ou l'adresse du serveur avec le port configuré. Nginx sert le frontend et transmet `/auth-api/` à Auth et `/api/` à l'API métier. Son `runtime-config.js` est généré à chaque démarrage à partir des variables d'URL ; aucun rebuild Angular n'est nécessaire pour les changer.
+Après installation de Docker Desktop, le lanceur peut importer les images et démarrer hors ligne. La première exécution crée `configurations/.env` avec un mot de passe PostgreSQL et un secret JWT aléatoires propres à l’installation. Conserver ce fichier pour les relances et les mises à jour.
 
-Le proxy réévalue les adresses des API via le DNS Docker lors des recréations de conteneurs, grâce à la [résolution dynamique Nginx](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve).
+La première installation sur un volume neuf active la baseline Flyway à la version 0. Les deux API appliquent leurs migrations dans le schéma `cybermanager`, chacune avec sa propre table d’historique, puis Hibernate valide le schéma. Après le premier démarrage réussi, régler `CM_FLYWAY_BASELINE_ON_MIGRATE=false` dans `.env` et relancer.
 
-Le Compose fourni expose HTTP. Pour HTTPS, terminer TLS sur le frontal existant du serveur ou fournir une configuration Nginx et un override Compose avec le port `443` et les certificats montés en lecture seule. Ne pas ajouter les clés privées à l'image ou au dépôt.
+Connectez-vous avec le compte initial `admin@cybermanager.local` et le mot de passe `admin123`, puis changez ce mot de passe avant d’ouvrir l’accès aux utilisateurs.
 
-### Initialisation Flyway
+## Modifier les configurations et relancer
 
-Les deux API partagent le schéma `cybermanager`, avec un historique Flyway distinct par API. Le modèle `.env.example` active `CM_FLYWAY_BASELINE_ON_MIGRATE=true` avec une baseline à **0** pour la première installation sur une base neuve vérifiée : V1 et les migrations suivantes sont exécutées, même quand Auth a déjà rempli le schéma.
+Modifier les fichiers dans `configurations/`, puis double-cliquer de nouveau sur `demarrer.cmd`. Le script recrée les conteneurs dans l’ordre PostgreSQL, Auth, API métier, frontend, et attend leurs contrôles de santé. Le volume de données, les dumps et les journaux sont conservés. Les utilisateurs se reconnectent après la relance d’Auth.
 
-Une fois les deux API démarrées, passer cette variable à `false` puis relancer `up -d --wait` avec les mêmes options. Ne pas activer cette option pour contourner un écart sur une base existante ; restaurer un état cohérent avant migration. Le mode de production est fixé à `flyway` : Hibernate valide le schéma et ne supprime pas les tables à l'arrêt.
-
-Les migrations V2 créent aussi le compte `admin@cybermanager.local` / `admin123` sur une base neuve. Remplacer ce mot de passe avant d'ouvrir l'accès aux utilisateurs. Aucune migration existante n'est modifiée et aucune autre donnée initiale n'est ajoutée par ce déploiement.
-
-## Variables
-
-Le fichier d'environnement peut être conservé hors du dépôt ; remplacer simplement le chemin fourni à `--env-file`. Les chemins relatifs des montages sont résolus depuis `configuration/prod`, pas depuis ce fichier d'environnement.
-
-| Variable | Usage / défaut |
+| Emplacement | Contenu |
 | --- | --- |
-| `CM_IMAGE_PREFIX` | Préfixe des quatre images, `cybermanager`. |
-| `CM_IMAGE_TAG` | Tag de livraison obligatoire, commun aux quatre images. |
-| `CM_DB_PASSWORD` | Mot de passe obligatoire, partagé par PostgreSQL et les API. |
-| `CM_JWT_SECRET` | Secret obligatoire, identique dans Auth et l'API métier. |
-| `CM_DB_VOLUME_NAME` | Volume de données, `cybermanager-prod-postgres-data`. |
-| `CM_DATABASE_BACKUP_CONTAINER` | Nom du conteneur PostgreSQL, `cybermanager-prod-db`. |
-| `CM_DATABASE_DUMP_HOST_DIR` | Dossier hôte absolu et existant des dumps, obligatoire. |
-| `CM_DOCKER_SOCKET`, `CM_DOCKER_GID` | Socket `/var/run/docker.sock` et groupe numérique autorisé, obligatoire pour le groupe. |
-| `CM_AUTH_CONFIG_DIR`, `CM_API_CONFIG_DIR` | Dossiers externes complets, par défaut `../backends/auth` et `../backends/cybermanager`. |
-| `CM_NGINX_CONFIG_FILE` | Configuration du serveur web, `./frontend/default.conf`. |
-| `CM_FRONT_BIND`, `CM_FRONT_PORT` | Adresse/port publiés, `0.0.0.0:8080`. |
-| `CM_AUTH_API_URL`, `CM_API_URL` | URL utilisées par le navigateur, `/auth-api` et `/api`. |
-| `CM_FLYWAY_BASELINE_ON_MIGRATE` | `false` par défaut dans Compose ; `true` dans le modèle pour l'installation initiale uniquement. |
-| `CM_JAVA_TOOL_OPTIONS` | Options JVM communes, `-XX:MaxRAMPercentage=75.0`. |
-| `CM_DATABASE_DUMP_MAX_SIZE` | Limite d'import Spring, `1GB`. Pour l'augmenter, adapter aussi `client_max_body_size` dans Nginx. |
-| `CM_AUTH_LOG_LEVEL`, `CM_AUTH_HTTP_LOG_LEVEL`, `CM_LOG_LEVEL`, `CM_HTTP_LOG_LEVEL` | Niveaux de logs, `INFO` en production. |
+| `configurations/.env` | Secrets, port et adresse d’écoute, URL des API, niveaux de logs, emplacement des dumps. |
+| `configurations/auth/` | YAML Spring et migrations externes d’Auth. |
+| `configurations/cybermanager/` | YAML Spring, migrations externes et catalogue `error.json` de l’API métier. |
+| `configurations/database/` | `postgresql.conf`, `pg_hba.conf` et scripts d’initialisation pour un volume neuf. |
+| `configurations/frontend/default.conf` | Configuration Nginx et proxy vers les deux API. |
 
-Les chemins internes Spring, Flyway et de dumps sont définis par le Compose et alignés sur les montages. La connexion des API utilise `jdbc:postgresql://cybermanager-db:5432/cybermanager`, avec la base et l'utilisateur `cybermanager`. Modifier `POSTGRES_PASSWORD` ne change pas le mot de passe d'un volume déjà initialisé.
+Les configurations sont montées en lecture seule. La variable `CM_DB_MODE` est fixée à `flyway`. Pour modifier le mot de passe d’une base déjà créée, changer le mot de passe du rôle PostgreSQL et adapter `CM_DB_PASSWORD`. Le script PostgreSQL n’applique la valeur initiale qu’à la création du volume.
 
-## Volumes et fichiers montés
+| Paramètres de `.env` | Valeurs usuelles |
+| --- | --- |
+| `CM_FRONT_BIND`, `CM_FRONT_PORT` | `127.0.0.1`, `8080`. Sur un réseau, renseigner l’adresse d’écoute du poste serveur. |
+| `CM_AUTH_API_URL`, `CM_API_URL` | `/auth-api` et `/api`. Le frontend charge ces valeurs au démarrage. |
+| `CM_DB_VOLUME_NAME` | `cybermanager-prod-postgres-data`. Utiliser le même nom lors des mises à jour. |
+| `CM_DATABASE_BACKUP_CONTAINER` | `cybermanager-prod-db`. Le service de sauvegarde utilise ce nom. |
+| `CM_DATABASE_DUMP_HOST_DIR` | `./dumps`. Pour le déplacer, renseigner le chemin absolu d’un dossier existant. |
+| `CM_DOCKER_SOCKET`, `CM_DOCKER_GID` | `/var/run/docker.sock` et groupe numérique du socket, `0` par défaut avec Docker Desktop. L’API métier utilise ce socket pour exécuter les sauvegardes. |
+| `CM_AUTH_LOG_LEVEL`, `CM_AUTH_HTTP_LOG_LEVEL`, `CM_LOG_LEVEL`, `CM_HTTP_LOG_LEVEL` | `INFO`. |
+| `CM_JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=75.0`. |
+| `CM_DATABASE_DUMP_MAX_SIZE` | `1GB`. En cas de changement, ajuster aussi `client_max_body_size` dans Nginx. |
 
-| Service | Source | Destination | Accès |
-| --- | --- | --- | --- |
-| PostgreSQL | Volume `CM_DB_VOLUME_NAME` | `/var/lib/postgresql/data` | Persistant, lecture/écriture. |
-| PostgreSQL | Dossier `CM_DATABASE_DUMP_HOST_DIR` | `/var/lib/postgresql/dumps` | Persistant, lecture/écriture. |
-| Auth | `CM_AUTH_CONFIG_DIR` (YAML et `db/migration`) | `/etc/cybermanager/auth` | Lecture seule. |
-| API métier | `CM_API_CONFIG_DIR` (YAML, `error.json`, `db/migration`) | `/etc/cybermanager/cybermanager` | Lecture seule. |
-| API métier | `CM_DOCKER_SOCKET` | `/var/run/docker.sock` | Accès au moteur Docker, groupe `CM_DOCKER_GID`. |
-| Frontend | `CM_NGINX_CONFIG_FILE` | `/etc/nginx/conf.d/default.conf` | Lecture seule. |
+Les logs Auth et API sont soumis à la rotation Spring Boot. Les journaux Nginx sont écrits directement dans `logs/frontend/` et leur taille est à surveiller. Les journaux Docker restent disponibles, notamment pour PostgreSQL et les erreurs avant le démarrage des serveurs.
 
-Les fichiers compilés du frontend sont dans l'image, le fichier runtime est régénéré et l'état applicatif est conservé en mémoire. Les dumps sont lus et écrits par `docker exec` dans PostgreSQL, sans montage partagé avec l'API. La rotation des logs Docker conserve jusqu'à 30 fichiers de 10 Mo par service.
+Depuis le dossier installé, utiliser ces commandes pour contrôler l’état ou arrêter l’application.
 
-Les fichiers de migration montés doivent correspondre à la version des JAR. Conserver leur contenu et leur numérotation : déplacer un dossier ne doit pas changer les checksums Flyway.
-
-## Livraison et exploitation
-
-Pour construire puis publier dans le registre choisi :
-
-```sh
-docker compose --env-file configuration/prod/.env -f configuration/prod/docker-compose.yml build
-docker compose --env-file configuration/prod/.env -f configuration/prod/docker-compose.yml push
+```powershell
+.\demarrer.cmd status
+.\demarrer.cmd stop
 ```
 
-Sur le serveur, déposer le Compose, son `.env` protégé, les dossiers backend correspondant à la livraison et `frontend/default.conf`. Adapter les chemins des montages, puis utiliser `pull` et `up -d --no-build --wait --wait-timeout 240` avec les mêmes options `--env-file` et `-f`. Aucun code source ni Dockerfile n'est nécessaire pour lancer les images publiées.
+Chaque installation complète sur un poste utilise sa propre base. Pour partager les mêmes données entre plusieurs postes, démarrer une seule installation sur un poste serveur, publier son port frontend sur le réseau voulu et ouvrir son URL depuis les autres postes. Le Compose expose HTTP. Pour utiliser HTTPS, placer un frontal TLS devant Nginx.
 
-Pour les mises à jour, sauvegarder la base, livrer les YAML/migrations correspondants, changer le tag puis relancer les services. Les migrations sont appliquées au démarrage ; un retour à une ancienne image ne revient pas en arrière dans le schéma.
+## Mettre à jour
 
-```sh
-docker compose --env-file configuration/prod/.env -f configuration/prod/docker-compose.yml logs --tail 100
-docker compose --env-file configuration/prod/.env -f configuration/prod/docker-compose.yml down
-```
+1. Sauvegarder la base via l’application et conserver le dump, le fichier `.env` et les personnalisations de configuration.
+2. Arrêter l’ancienne livraison avec `demarrer.cmd stop`.
+3. Installer le nouveau dossier `cybermanager` avec son archive, son manifeste et ses configurations. Reprendre le fichier `.env` précédent et reporter les personnalisations sur les nouvelles configurations. Garder les migrations livrées avec les nouvelles images.
+4. Relancer avec `demarrer.cmd`. Flyway applique les nouvelles migrations au démarrage et le volume PostgreSQL existant est réutilisé.
 
-`down` conserve données et dumps. `down -v` supprime le volume PostgreSQL ; ce n'est pas une étape de mise à jour. Le volume dev et son conteneur sont distincts de ceux de production, ce qui permet les deux environnements sur le même hôte.
+Les migrations Flyway déjà appliquées gardent leur contenu et leur numérotation. Un retour à des images antérieures exige une base compatible avec cette version.

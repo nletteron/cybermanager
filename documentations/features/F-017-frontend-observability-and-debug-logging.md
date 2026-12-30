@@ -67,6 +67,7 @@ Tracer de facon lisible les requetes sortantes, les reponses entrantes, les anom
 
 ### Composants
 - service de logging frontend partage
+- en production, le serveur Nginx ecrit ses journaux dans `logs/frontend/access.log` et `logs/frontend/error.log` du [dossier installe](../../configuration/prod/README.md)
 - interceptor HTTP de journalisation
 - composants de page ou de panneau contenant des traitements UI difficiles
 - services Angular portant les appels API d'une feature

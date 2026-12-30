@@ -24,6 +24,17 @@ hs_err_pid*
 replay_pid*
 target/
 dist/
+/packages/**/.cybermanager-*/
+/packages/**/configurations/.env
+/packages/**/configurations/.env.*
+!/packages/**/configurations/.env.example
+/packages/**/images/*
+!/packages/**/images/.gitkeep
+/packages/**/dumps/*
+!/packages/**/dumps/.gitkeep
+/packages/**/logs/**
+!/packages/**/logs/**/
+!/packages/**/logs/**/.gitkeep
 node_modules/
 /.idea/
 /data/dumps/

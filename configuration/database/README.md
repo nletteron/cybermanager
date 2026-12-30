@@ -2,7 +2,7 @@
 
 PostgreSQL 16 est utilise en developpement et en production. Ce repertoire contient `postgresql.conf`, `pg_hba.conf` et `initdb/00-init-database.sh`. Le Dockerfile commun est dans [`../prod/database/Dockerfile`](../prod/database/Dockerfile) et utilise ce repertoire comme contexte de build.
 
-Les fichiers sont integres a l'image : aucun montage de configuration PostgreSQL n'est necessaire au lancement. Le script d'initialisation ne s'execute que sur un volume vide ; il cree les extensions `uuid-ossp` et `pgcrypto`, le schema `cybermanager`, le search path et le fuseau `Europe/Paris`. Il n'insere aucune donnee metier.
+L'image embarque les fichiers utilises en developpement. La livraison de production monte ses copies de `configurations/database` en lecture seule pour permettre la configuration sur le poste. Le script d'initialisation s'execute sur un volume vide et cree les extensions `uuid-ossp` et `pgcrypto`, le schema `cybermanager`, le search path et le fuseau `Europe/Paris`.
 
 | Usage | Chemin dans le conteneur |
 | --- | --- |

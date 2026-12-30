@@ -186,13 +186,13 @@ Les Dockerfiles et le Compose sont dans [`configuration/prod`](configuration/pro
 | API métier | `configuration/prod/cybermanager/Dockerfile` | `8082` |
 | PostgreSQL 16 | `configuration/prod/database/Dockerfile` | `5432` |
 
-Copier `configuration/prod/.env.example` vers un fichier d'environnement protégé, remplacer les secrets, créer le dossier de dumps et renseigner le groupe du socket Docker. Le [guide de production](configuration/prod/README.md) détaille la préparation Windows/Linux, toutes les variables, les volumes et la livraison via un registre.
+Générer le dossier de livraison depuis la racine du dépôt.
 
-```sh
-docker compose --env-file configuration/prod/.env -f configuration/prod/docker-compose.yml up -d --build --wait --wait-timeout 240
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File configuration/prod/build-release.ps1
 ```
 
-Seul le frontend publie un port (`8080` par défaut). PostgreSQL utilise un volume de données distinct du dev et un dossier persistant de dumps. Les YAML, migrations et configuration Nginx sont montés en lecture seule ; l'API métier accède au socket Docker pour les sauvegardes. Les URL du frontend sont générées au démarrage depuis les variables d'environnement.
+Copier le dossier `packages/cybermanager` sur le Bureau du poste équipé de Docker Desktop, puis ouvrir `demarrer.cmd`. Le dossier contient les images taguées selon les versions Maven et Angular, les configurations modifiables et les journaux. Éditer les fichiers sous `configurations/` et relancer le même script pour appliquer les changements. [Guide d’installation et de mise à jour](configuration/prod/README.md).
 
 ## Vérifications de développement
 
