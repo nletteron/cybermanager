@@ -66,10 +66,13 @@ public class CreateConnectionTimeSaleUseCase {
 
     private void validateSessionLink(java.util.UUID customerId, java.util.UUID sessionId) {
         if (sessionId != null) {
-            var session = sessionRepository.findById(new com.cybermanager.domain.valueobjects.session.SessionId(sessionId))
+            var session = sessionRepository.findByIdForUpdate(new com.cybermanager.domain.valueobjects.session.SessionId(sessionId))
                     .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.SESSION_NOT_FOUND, "Session not found"));
             if (!session.customerId().equals(new CustomerId(customerId))) {
                 throw new BusinessException(BusinessErrorType.VALIDATION, BusinessErrorCode.SESSION_CUSTOMER_MISMATCH, "Session does not belong to customer");
+            }
+            if (session.gifted()) {
+                throw new BusinessException(BusinessErrorType.CONFLICT, BusinessErrorCode.SESSION_ALREADY_PAID, "Session is already paid");
             }
         }
     }

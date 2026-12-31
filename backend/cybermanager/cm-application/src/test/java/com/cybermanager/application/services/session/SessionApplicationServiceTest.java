@@ -286,7 +286,7 @@ class SessionApplicationServiceTest {
                 Money.of("0")
         );
 
-        when(sessionRepository.findById(sessionId)).thenReturn(Optional.of(session));
+        when(sessionRepository.findByIdForUpdate(sessionId)).thenReturn(Optional.of(session));
         when(customerRepository.findById(new CustomerId(customerUuid))).thenReturn(Optional.of(customer));
         when(customerRepository.save(any(Customer.class))).thenReturn(customer.deductMinutes(90));
         when(sessionRepository.save(any(CafeSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -300,7 +300,7 @@ class SessionApplicationServiceTest {
         CafeSession stoppedSession = session.stop(LocalDateTime.now(), Money.of("4.00"), false);
 
         when(sessionRepository.save(any(CafeSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(sessionRepository.findById(sessionId)).thenReturn(Optional.of(stoppedSession));
+        when(sessionRepository.findByIdForUpdate(sessionId)).thenReturn(Optional.of(stoppedSession));
         when(customerRepository.findById(new CustomerId(customerUuid))).thenReturn(Optional.of(customer));
         when(saleRepository.findByCustomerId(any(CustomerId.class))).thenReturn(List.of());
         when(debtRepository.findByCustomerId(any(CustomerId.class))).thenReturn(List.of());
@@ -342,7 +342,7 @@ class SessionApplicationServiceTest {
                 Money.of("17.00")
         );
 
-        when(sessionRepository.findById(sessionId)).thenReturn(Optional.of(stoppedSession));
+        when(sessionRepository.findByIdForUpdate(sessionId)).thenReturn(Optional.of(stoppedSession));
         when(sessionRepository.save(any(CafeSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(customerRepository.findById(new CustomerId(customerUuid))).thenReturn(Optional.of(customerAfterExtraSubscriptions));
         when(pricingRepository.getCurrentRule()).thenReturn(new ConnectionPricingRule(List.of(
@@ -397,7 +397,7 @@ class SessionApplicationServiceTest {
                 SubscriptionOfferStatus.ACTIVE
         );
 
-        when(sessionRepository.findById(sessionId)).thenReturn(Optional.of(stoppedSession));
+        when(sessionRepository.findByIdForUpdate(sessionId)).thenReturn(Optional.of(stoppedSession));
         when(sessionRepository.save(any(CafeSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(customerRepository.findById(new CustomerId(customerUuid))).thenReturn(Optional.of(customer));
         when(customerRepository.save(any(Customer.class))).thenReturn(customerWithNewOffer);
@@ -571,7 +571,7 @@ class SessionApplicationServiceTest {
                 Money.of("4.00")
         );
 
-        when(sessionRepository.findAll()).thenReturn(List.of(pendingPaymentSession));
+        when(sessionRepository.findUnpaidForUpdate()).thenReturn(List.of(pendingPaymentSession));
         when(customerRepository.findById(new CustomerId(customerUuid))).thenReturn(Optional.of(customer));
         when(sessionRepository.save(any(CafeSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -617,7 +617,7 @@ class SessionApplicationServiceTest {
                 Money.of("3.00")
         );
 
-        when(sessionRepository.findAll()).thenReturn(List.of(pendingPaymentSession));
+        when(sessionRepository.findUnpaidForUpdate()).thenReturn(List.of(pendingPaymentSession));
         when(customerRepository.findById(new CustomerId(customerUuid))).thenReturn(Optional.of(customer));
         when(sessionRepository.save(any(CafeSession.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(saleRepository.findByCustomerId(customer.id())).thenReturn(List.of(unpaidProductSale));
@@ -670,7 +670,7 @@ class SessionApplicationServiceTest {
         );
         ConnectionPricingRule pricingRule = new ConnectionPricingRule(List.of(new ConnectionPricingTier(30, Money.of("4.00"))));
 
-        when(sessionRepository.findAll()).thenReturn(List.of(activeSession));
+        when(sessionRepository.findUnpaidForUpdate()).thenReturn(List.of(activeSession));
         when(customerRepository.findById(new CustomerId(customerUuid))).thenReturn(Optional.of(customer));
         when(pricingRepository.getCurrentRule()).thenReturn(pricingRule);
         when(sessionRepository.save(any(CafeSession.class))).thenAnswer(invocation -> invocation.getArgument(0));

@@ -2,6 +2,7 @@ package com.cybermanager.infrastructure.out.adapters.persistences.session;
 
 import com.cybermanager.domain.businessobjects.session.CafeSession;
 import com.cybermanager.domain.valueobjects.customer.CustomerId;
+import com.cybermanager.domain.valueobjects.sales.ConnectionPrice;
 import com.cybermanager.domain.valueobjects.session.SessionId;
 import com.cybermanager.domain.valueobjects.shared.Money;
 import com.cybermanager.infrastructure.configurations.persistence.AbstractCybermanagerJpaTest;
@@ -42,6 +43,36 @@ class CafeSessionRepositoryAdapterIntegrationTest extends AbstractCybermanagerJp
     void shouldReturnEmptyWhenSessionDoesNotExist() {
         assertTrue(adapter.findById(SessionId.newId()).isEmpty());
         assertTrue(adapter.findByCustomerIds(List.of(CustomerId.newId())).isEmpty());
+    }
+
+    @Test
+    void shouldSaveTheVatExemptionWithTheSettlement() {
+        var start = LocalDateTime.of(2026, 8, 12, 12, 0);
+        var settled = CafeSession.start(CustomerId.newId(), "PC-01", start)
+                .stop(start.plusHours(1), new ConnectionPrice(Money.of("10"), Money.of("2")))
+                .settle(Money.of("10"), Money.of("2"), start.plusHours(1), true);
+
+        adapter.save(settled);
+
+        var saved = adapter.findById(settled.id()).orElseThrow();
+        assertTrue(saved.vatExempt());
+        assertEquals(Money.of("0"), saved.connectionVatAmount());
+        assertEquals(Money.of("10"), saved.calculatedPrice());
+    }
+
+    @Test
+    void shouldPersistAnAdjustmentToZeroAndKeepTheDebitAtStop() {
+        var start = LocalDateTime.of(2026, 12, 31, 10, 0);
+        var adjusted = CafeSession.start(CustomerId.newId(), "PC", start)
+                .stop(start.plusMinutes(30), new ConnectionPrice(Money.of("3"), Money.of("0")), 20)
+                .adjustTime(0, 10);
+
+        adapter.save(adjusted);
+
+        var saved = adapter.findById(adjusted.id()).orElseThrow();
+        assertEquals(0, saved.consumedSeconds());
+        assertEquals(20, saved.debitedMinutes());
+        assertEquals(10, saved.manualCreditMinutes());
     }
 
 }

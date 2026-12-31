@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, Subject, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 
 import { AppLoggerService } from '../../../core/services/app-logger.service';
 import { CustomersApiService } from '../../customers/services/customers-api.service';
@@ -26,6 +26,12 @@ describe('SessionsPageComponent table controls', () => {
 
   const current = vi.fn(() => of({ sessions }));
   const start = vi.fn(() => of(sessions[0]));
+  const pay = vi.fn<SessionsApiService['pay']>(() => NEVER);
+  const adjustTime = vi.fn<SessionsApiService['adjustTime']>();
+  const payWithInvoice = vi.fn<SessionsApiService['payWithInvoice']>(() => NEVER);
+  const gift = vi.fn<SessionsApiService['gift']>(() => of({ ...sessions[2], paid: true }));
+  const giftPurchase = vi.fn<SessionsApiService['giftPurchase']>(() => of(undefined));
+  const giftDebt = vi.fn<SessionsApiService['giftDebt']>(() => of(undefined));
   const subscriptionSale = vi.fn<SalesApiService['subscriptionSale']>();
   let persistedPreference: SessionDisplayPreference | null = null;
   const displayPreference = vi.fn(() => of<SessionDisplayPreference | null>(persistedPreference));
@@ -50,6 +56,12 @@ describe('SessionsPageComponent table controls', () => {
   beforeEach(async () => {
     current.mockReturnValue(of({ sessions }));
     start.mockClear();
+    pay.mockClear();
+    adjustTime.mockReset();
+    payWithInvoice.mockClear();
+    gift.mockClear();
+    giftPurchase.mockClear();
+    giftDebt.mockClear();
     subscriptionSale.mockReset();
     persistedPreference = null;
     displayPreference.mockReset().mockImplementation(() => of(persistedPreference));
@@ -68,7 +80,7 @@ describe('SessionsPageComponent table controls', () => {
     await TestBed.configureTestingModule({
       imports: [SessionsPageComponent],
       providers: [
-        { provide: SessionsApiService, useValue: { current, start, deletePurchase, deleteDebt, displayPreference, configureDisplayPreference } },
+        { provide: SessionsApiService, useValue: { current, start, pay, adjustTime, payWithInvoice, gift, giftPurchase, giftDebt, deletePurchase, deleteDebt, displayPreference, configureDisplayPreference } },
         { provide: CustomersApiService, useValue: {
           search: customerSearch,
           get: customerGet,
@@ -100,6 +112,164 @@ describe('SessionsPageComponent table controls', () => {
     };
     return { fixture, element, names, click, filter };
   };
+
+  it('applies credit and consumed time only when confirmed and uses the updated amount for payment', () => {
+    const stopped = { ...sessions[2], customerType: 'SUBSCRIBER' as const, remainingMinutes: 20,
+      displayRemainingMinutes: 20, consumedSeconds: 600, consumedMinutes: 10 };
+    current.mockReturnValue(of({ sessions: [sessions[0], sessions[1], stopped] }));
+    const increased = { ...stopped, remainingMinutes: 60, displayRemainingMinutes: 60 };
+    const credited = { ...increased, remainingMinutes: 45, displayRemainingMinutes: 45 };
+    const adjusted = { ...credited, consumedSeconds: 390, consumedMinutes: 7, billableMinutes: 2,
+      calculatedPrice: 3, totalAmountDue: 3 };
+    adjustTime.mockReturnValueOnce(of(increased)).mockReturnValueOnce(of(credited)).mockReturnValueOnce(of(adjusted));
+    const { fixture, element, click } = setup();
+    const page = fixture.componentInstance;
+
+    expect(element.querySelectorAll('button[aria-label="Modifier le crédit"]')).toHaveLength(1);
+    expect(element.querySelectorAll('button[aria-label="Modifier le temps consommé"]')).toHaveLength(1);
+    click('button[aria-label="Modifier le crédit"]');
+    expect(page.timeEditForm.controls.minutes.value).toBe(20);
+    page.timeEditForm.setValue({ minutes: 60, seconds: 0 });
+    expect(adjustTime).not.toHaveBeenCalled();
+    page.saveTimeEdit();
+    fixture.detectChanges();
+
+    click('button[aria-label="Modifier le crédit"]');
+    expect(page.timeEditForm.controls.minutes.value).toBe(60);
+    page.timeEditForm.setValue({ minutes: 45, seconds: 0 });
+    page.saveTimeEdit();
+    fixture.detectChanges();
+
+    click('button[aria-label="Modifier le temps consommé"]');
+    expect(page.timeEditForm.controls.minutes.value).toBe(10);
+    page.timeEditForm.setValue({ minutes: 6, seconds: 30 });
+    page.saveTimeEdit();
+    fixture.detectChanges();
+
+    expect(adjustTime.mock.calls).toEqual([
+      ['3', { creditBalanceMinutes: 60 }],
+      ['3', { creditBalanceMinutes: 45 }],
+      ['3', { consumedSeconds: 390 }],
+    ]);
+    expect(page.expandedSessionIds().size).toBe(0);
+    expect(page.current().find((session) => session.sessionId === '3')).toEqual(adjusted);
+    page.openPaymentDialog(adjusted);
+    expect(page.paymentResolutionForm.controls.amountPaid.value).toBe(3);
+    expect(page.paymentDialogTotalAmount(adjusted)).toBe(3);
+  });
+
+  it('discards the credit draft when the user cancels', () => {
+    const { fixture, click } = setup();
+    const page = fixture.componentInstance;
+
+    click('button[aria-label="Modifier le crédit"]');
+    page.timeEditForm.setValue({ minutes: 40, seconds: 0 });
+    page.closeTimeEdit();
+
+    expect(adjustTime).not.toHaveBeenCalled();
+    expect(page.current().find((session) => session.sessionId === '3')?.remainingMinutes).toBe(0);
+  });
+
+  it('keeps the input after a failed correction and rejects invalid seconds', () => {
+    const { fixture, click } = setup();
+    const page = fixture.componentInstance;
+    adjustTime.mockReturnValue(throwError(() => ({ error: { message: 'Session déjà réglée.' } })));
+
+    click('button[aria-label="Modifier le temps consommé"]');
+    page.timeEditForm.setValue({ minutes: 1, seconds: 60 });
+    page.saveTimeEdit();
+    expect(adjustTime).not.toHaveBeenCalled();
+
+    page.timeEditForm.setValue({ minutes: 1, seconds: 59 });
+    page.saveTimeEdit();
+    expect(adjustTime).toHaveBeenCalledExactlyOnceWith('3', { consumedSeconds: 119 });
+    expect(page.timeEdit()).not.toBeNull();
+    expect(page.timeEditForm.controls.seconds.value).toBe(59);
+  });
+
+  it.each([false, true])('sends the session VAT choice with invoice set to %s', (withInvoice) => {
+    const { fixture, element } = setup();
+    const page = fixture.componentInstance;
+    page.openPaymentDialog(sessions[2]);
+    fixture.detectChanges();
+    const checkbox = element.querySelector<HTMLInputElement>('input[formControlName="withoutVat"]')!;
+    expect(checkbox.checked).toBe(false);
+    checkbox.click();
+    if (withInvoice) {
+      page.confirmPaymentWithInvoice();
+    } else {
+      page.confirmPayment();
+    }
+
+    expect(withInvoice ? payWithInvoice : pay).toHaveBeenCalledExactlyOnceWith('3', {
+      amountPaid: 0,
+      subscriptionOfferIds: [],
+      createSubscriptionDebt: false,
+      withoutVat: true,
+    });
+    page.closePaymentDialog();
+    page.openPaymentDialog(sessions[2]);
+    expect(page.paymentResolutionForm.controls.withoutVat.value).toBe(false);
+  });
+
+  it('closes an offered settlement without submitting a payment amount', () => {
+    const { fixture, element, click } = setup();
+    const page = fixture.componentInstance;
+    page.current.update((items) => items.map((item) => item.sessionId === '3' ? { ...item, calculatedPrice: 10 } : item));
+    page.openPaymentDialog(page.current()[2]);
+    page.paymentResolutionForm.controls.amountPaid.setValue(0);
+    current.mockReturnValueOnce(of({ sessions: sessions.slice(0, 2) }));
+    fixture.detectChanges();
+
+    expect(element.querySelector('button[aria-label="Offrir le règlement"] svg[aria-hidden="true"]')).not.toBeNull();
+    click('button[aria-label="Offrir le règlement"]');
+
+    expect(gift).toHaveBeenCalledExactlyOnceWith('3', []);
+    expect(pay).not.toHaveBeenCalled();
+    expect(payWithInvoice).not.toHaveBeenCalled();
+    expect(element.querySelector('.modal-backdrop')).toBeNull();
+    expect(page.current().map((session) => session.sessionId)).toEqual(['1', '2']);
+  });
+
+  it.each(['mouse', 'touch'])('moves the payment modal by its header with %s and keeps it in the viewport', (pointerType) => {
+    const { fixture, element, click } = setup();
+    fixture.componentInstance.openPaymentDialog(sessions[2]);
+    fixture.detectChanges();
+
+    const backdrop = element.querySelector<HTMLElement>('.modal-backdrop')!;
+    const modal = backdrop.querySelector<HTMLElement>('.confirm-modal')!;
+    const heading = modal.querySelector<HTMLElement>('h3')!;
+    const close = modal.querySelector<HTMLButtonElement>('[data-modal-drag-handle] button')!;
+    const capture = vi.fn();
+    modal.setPointerCapture = capture;
+    vi.spyOn(backdrop, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600));
+    vi.spyOn(modal, 'getBoundingClientRect').mockImplementation(() => {
+      const [x = 0, y = 0] = modal.style.translate.split(' ').filter(Boolean).map(Number.parseFloat);
+      return new DOMRect(200 + x, 100 + y, 400, 400);
+    });
+    const pointer = (target: HTMLElement, type: string, clientX: number, clientY: number) => {
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, pointerType, clientX, clientY }));
+    };
+
+    pointer(close, 'pointerdown', 550, 130);
+    expect(capture).not.toHaveBeenCalled();
+    pointer(heading, 'pointerdown', 250, 130);
+    expect(capture).toHaveBeenCalledWith(1);
+    pointer(modal, 'pointermove', 380, 160);
+    expect(modal.style.translate).toBe('130px 30px');
+    pointer(modal, 'pointermove', 900, 750);
+    expect(modal.getBoundingClientRect().right).toBe(800);
+    expect(modal.getBoundingClientRect().bottom).toBe(600);
+    pointer(modal, 'pointerup', 900, 750);
+    pointer(modal, 'pointermove', 320, 150);
+    expect(modal.style.translate).toBe('200px 100px');
+
+    click('[data-modal-drag-handle] button');
+    expect(element.querySelector('.modal-backdrop')).toBeNull();
+    fixture.componentInstance.openPaymentDialog(sessions[2]);
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLElement>('.confirm-modal')?.style.translate).toBe('');
+  });
 
   it('sorts from column headings and exposes the direction to assistive technology', () => {
     const { element, names, click } = setup();
@@ -470,6 +640,32 @@ describe('SessionsPageComponent table controls', () => {
     expect(fixture.componentInstance.sessionEntries(sessions[0], fixture.componentInstance.sessionDetails()['1'])[0].saleId).toBe('sale-2');
   });
 
+  it('offers the selected purchase or debt and refreshes the session detail', () => {
+    const { fixture, element } = setup();
+    const page = fixture.componentInstance;
+    const date = '2026-11-02T10:02:00Z';
+    const purchase = { saleId: 'sale-1', sessionId: '1', type: 'PRODUCTS', label: 'Café', debtLabel: 'Café', soldAt: date, totalAmount: 2, openDebt: false };
+    const debt = { debtId: 'debt-1', label: 'Biscuit', amount: 3, status: 'OPEN', createdAt: date, settledAt: null } as const;
+    const customer = { ...details('1'), purchases: [purchase], debts: [debt] };
+    page.sessionDetails.set({ '1': customer });
+    page.expandedSessionIds.set(new Set(['1']));
+    customerGet.mockReturnValueOnce(of({ ...customer, purchases: [] }));
+    fixture.detectChanges();
+
+    expect(element.querySelectorAll('.session-entry .gift-action svg[aria-hidden="true"]')).toHaveLength(2);
+    element.querySelector<HTMLButtonElement>('.session-entry:not(.debt-entry) .gift-action')!.click();
+    fixture.detectChanges();
+
+    expect(giftPurchase).toHaveBeenCalledExactlyOnceWith('1', 'sale-1');
+    expect(element.querySelector('.session-entry:not(.debt-entry)')).toBeNull();
+    customerGet.mockReturnValueOnce(of({ ...customer, purchases: [], debts: [{ ...debt, status: 'GIFT', settledAt: date }] }));
+    element.querySelector<HTMLButtonElement>('.debt-entry .gift-action')!.click();
+    fixture.detectChanges();
+
+    expect(giftDebt).toHaveBeenCalledExactlyOnceWith('1', 'debt-1');
+    expect(element.querySelector('.session-entry')).toBeNull();
+  });
+
   it('stacks purchases and debts without changing business rows and saves only the display preference', () => {
     const { fixture, element } = setup();
     const page = fixture.componentInstance;
@@ -571,9 +767,11 @@ describe('SessionsPageComponent table controls', () => {
   });
 
   it('starts an existing walk-in by id or an unknown customer by name', async () => {
-    const { fixture } = setup();
+    const { fixture, element } = setup();
     const page = fixture.componentInstance;
     page.selectCustomer(customers[0]);
+    fixture.detectChanges();
+    expect(element.querySelector('.client-search-form button[type="submit"]')?.textContent?.trim()).toBe('Démarrer une session');
     page.startClientSession();
     expect(start).toHaveBeenLastCalledWith({ customerId: '4' });
     page.clientForm.controls.customerName.setValue('Nouveau Client');
@@ -582,17 +780,35 @@ describe('SessionsPageComponent table controls', () => {
     expect(start).toHaveBeenLastCalledWith({ customerName: 'Nouveau Client' });
   });
 
-  it('does not create a duplicate while searching or when an exact name needs selection', async () => {
-    customerSearch.mockReturnValue(of(customers));
-    const { fixture } = setup();
+  it('starts two new walk-ins by name even when a subscriber and another walk-in have the same name', async () => {
+    const subscriber = { ...customers[1], customerId: '1', name: 'Jean' };
+    const walkIn = { ...customers[0], name: 'Jean' };
+    current.mockReturnValue(of({ sessions: [{ ...sessions[0], customerName: 'Jean', customerType: 'SUBSCRIBER' }] }));
+    customerSearch.mockReturnValueOnce(of([subscriber])).mockReturnValueOnce(of([subscriber, walkIn]));
+    const { fixture, element, click } = setup();
     const page = fixture.componentInstance;
-    page.clientForm.controls.customerName.setValue('Alice Client');
+    page.clientForm.controls.customerName.setValue(' Jean ');
     page.startClientSession();
     expect(start).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(page.searchingCustomers()).toBe(false));
-    page.startClientSession();
-    expect(start).not.toHaveBeenCalled();
-    expect(page.error()).toContain('Sélectionne');
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLButtonElement>('.customer-option')?.disabled).toBe(true);
+    const submit = '.client-search-form button[type="submit"]';
+    expect(element.querySelector(submit)?.textContent?.trim()).toBe('Démarrer une session');
+    click(submit);
+    expect(start).toHaveBeenNthCalledWith(1, { customerName: 'Jean' });
+
+    page.clientForm.controls.customerName.setValue('Jean');
+    await vi.waitFor(() => expect(page.searchingCustomers()).toBe(false));
+    fixture.detectChanges();
+    expect(element.querySelectorAll('.customer-option')).toHaveLength(2);
+    click(submit);
+    expect(start).toHaveBeenNthCalledWith(2, { customerName: 'Jean' });
+  });
+
+  it('prevents starting an inactive or busy selected customer by id', () => {
+    const { fixture } = setup();
+    const page = fixture.componentInstance;
     page.selectCustomer({ ...customers[0], customerId: '1' });
     page.startClientSession();
     expect(start).not.toHaveBeenCalled();

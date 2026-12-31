@@ -5,13 +5,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
+import { DraggableModalDirective } from '../../../shared/directives/draggable-modal.directive';
 import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import type { DayCustomerHistory, ReportingCustomerDetail } from '../models/reporting.models';
 import { ReportingApiService } from '../services/reporting-api.service';
 
 @Component({
   selector: 'app-reporting-page',
-  imports: [CommonModule, ReactiveFormsModule, ResultMessageDirective],
+  imports: [CommonModule, ReactiveFormsModule, DraggableModalDirective, ResultMessageDirective],
   template: `
     <section class="page">
       <header class="hero">
@@ -127,8 +128,8 @@ import { ReportingApiService } from '../services/reporting-api.service';
         </div>
       </div>
       <div class="modal-backdrop" *ngIf="detailState() as detail" (click)="closeDetail()">
-        <div class="confirm-modal detail-modal" (click)="$event.stopPropagation()">
-          <div class="side-head">
+        <div class="confirm-modal detail-modal" appDraggableModal (click)="$event.stopPropagation()">
+          <div class="side-head" data-modal-drag-handle>
             <div>
               <h3>Detail</h3>
               <p class="muted">{{ detail.name }}</p>

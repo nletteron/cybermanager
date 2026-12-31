@@ -1,6 +1,14 @@
 **
 !backend/
 !backend/**
+!configuration/
+!configuration/backends/
+!configuration/backends/auth/
+!configuration/backends/auth/db/
+!configuration/backends/auth/db/migration/
+!configuration/backends/auth/db/migration/**
+!configuration/prod/
+!configuration/prod/start-backend.sh
 **/target/
 **/*.log
 **/.env

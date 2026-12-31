@@ -72,15 +72,16 @@
   <div class="grid" *ngIf="customersReady()">
     <article class="panel">
       <div class="stats">
-        <article class="stat-card">
+        <button type="button" class="stat-card stat-action collected-card" (click)="openCollectedDetail()"
+          [attr.aria-expanded]="showCollectedDetail()" aria-controls="dashboard-detail">
           <span>Argent encaissé</span>
           <strong>{{ totalCollected() | number:'1.2-2' }} EUR</strong>
-        </article>
-        <article class="stat-card">
+        </button>
+        <a class="stat-card stat-action debt-card" routerLink="/debts">
           <span>Dettes actuelles</span>
           <strong>{{ totalDebtCreated() | number:'1.2-2' }} EUR</strong>
-        </article>
-        <button type="button" class="stat-card vat-card" draggable="true"
+        </a>
+        <button type="button" class="stat-card stat-action vat-card" draggable="true"
           (click)="openVatDetail()" (dragstart)="startVatDrag($event)" (dragend)="draggingVat.set(false)"
           [attr.aria-expanded]="showVatDetail()" aria-controls="dashboard-detail">
           <span>Calcul TVA</span>
@@ -145,15 +146,52 @@
     </article>
 
     <article
-      *ngIf="showCustomerList() || detail() || showVatDetail() || draggingVat()"
+      *ngIf="showCustomerList() || detailPanelOpen() || draggingVat()"
       id="dashboard-detail"
       class="panel stack detail-panel"
-      [class.open]="!!detail() || showVatDetail()"
-      [class.drop-target]="(!detail() && !showVatDetail()) || draggingVat()"
-      [attr.aria-hidden]="!detail() && !showVatDetail()"
+      [class.open]="detailPanelOpen()"
+      [class.drop-target]="!detailPanelOpen() || draggingVat()"
+      [attr.aria-hidden]="!detailPanelOpen()"
       (dragover)="allowDetailDrop($event)"
       (drop)="dropCustomerInDetail($event)"
     >
+      <ng-container *ngIf="showCollectedDetail()">
+        <div class="detail-header">
+          <h3>Argent encaissé</h3>
+          <button type="button" class="ghost" (click)="closeDetail()">Fermer</button>
+        </div>
+        <ng-container [appResultMessage]="collectionsError()" />
+        <p class="muted" *ngIf="loadingCollections()" role="status">Chargement du détail des encaissements…</p>
+        <ng-container *ngIf="!loadingCollections() && !collectionsError()">
+          <div class="table-shell financial-table collections-table" *ngIf="filteredCollections().length; else noCollections">
+            <table class="table compact">
+              <thead>
+                <tr><th>Vente</th><th>Date</th><th>Client</th><th>Montant</th><th>Dette déduite</th><th>Encaissé</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let sale of filteredCollections()">
+                  <td>{{ sale.label }}</td>
+                  <td>{{ sale.soldAt | date:'dd/MM/yyyy HH:mm' }}</td>
+                  <td>{{ sale.customerName }}</td>
+                  <td>{{ sale.saleAmount | number:'1.2-2' }} EUR</td>
+                  <td>{{ sale.openDebtAmount | number:'1.2-2' }} EUR</td>
+                  <td>{{ sale.collectedAmount | number:'1.2-2' }} EUR</td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" colspan="3">Total</th>
+                  <td>{{ collectionAmounts().sales | number:'1.2-2' }} EUR</td>
+                  <td>{{ collectionAmounts().debts | number:'1.2-2' }} EUR</td>
+                  <td><strong>{{ totalCollected() | number:'1.2-2' }} EUR</strong></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <ng-template #noCollections><p class="muted">Aucune vente sur la période pour ces filtres.</p></ng-template>
+        </ng-container>
+      </ng-container>
+
       <ng-container *ngIf="showVatDetail()">
         <div class="detail-header">
           <h3>Calcul TVA</h3>
@@ -162,7 +200,7 @@
         <ng-container [appResultMessage]="vatError()" />
         <p class="muted" *ngIf="!vatActivity() && !vatError()" role="status">Chargement du détail de TVA…</p>
         <ng-container *ngIf="vatActivity()">
-          <div class="table-shell vat-table" *ngIf="filteredVatActivity().length; else noVatActivity">
+          <div class="table-shell financial-table vat-table" *ngIf="filteredVatActivity().length; else noVatActivity">
             <table class="table compact">
               <thead>
                 <tr><th>Produit</th><th>Date d’achat</th><th>Client</th><th>TVA exacte</th></tr>
@@ -184,7 +222,7 @@
         </ng-container>
       </ng-container>
 
-      <ng-container *ngIf="!showVatDetail() && detail() as detail">
+      <ng-container *ngIf="detail() as detail">
         <div class="detail-header">
           <div>
             <h3>{{ detail.name }}</h3>
@@ -203,6 +241,20 @@
           <p><strong>Credit :</strong> {{ summary.remainingMinutes }} min</p>
           <p><strong>Consomme :</strong> {{ summary.consumedMinutes }} min</p>
         </div>
+
+        <section class="detail-summary customer-gifts" *ngIf="detail.gifts.length">
+          <div class="section-header"><h4>Cadeaux</h4></div>
+          <table class="table compact">
+            <thead><tr><th>Cadeau</th><th>Montant offert</th><th>Date</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let gift of detail.gifts">
+                <td>{{ gift.label }}</td>
+                <td>{{ gift.amount | number:'1.2-2' }} EUR</td>
+                <td>{{ gift.offeredAt }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
 
         <section class="stack">
           <div class="section-header">
@@ -261,7 +313,7 @@
         </div>
       </ng-container>
 
-      <p class="muted" *ngIf="!detail() && !showVatDetail()">Déposez un client ou l’encart Calcul TVA ici.</p>
+      <p class="muted" *ngIf="!detailPanelOpen()">Déposez un client ou l’encart Calcul TVA ici.</p>
     </article>
   </div>
 </section>

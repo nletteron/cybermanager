@@ -10,7 +10,7 @@ import java.util.UUID;
 
 public interface DailyMonitoringQuery {
 
-    List<DailyCustomerView> getDailyCustomers(LocalDateTime start, LocalDateTime endExclusive);
+    List<DailyCustomerView> getDailyCustomers(LocalDateTime start, LocalDateTime endExclusive, boolean includeCollections);
 
     DailyCustomerActivityView getDailyCustomerActivity(UUID customerId, LocalDateTime start, LocalDateTime endExclusive);
 

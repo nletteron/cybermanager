@@ -16,4 +16,19 @@ export interface CafeSession {
   openDebtAmount: number;
   totalAmountDue: number;
   totalPaidAmount: number;
+  billableMinutes?: number | null;
+}
+
+export type SessionTimeAdjustment = { creditBalanceMinutes: number } | { consumedSeconds: number };
+
+export interface SessionTimeEdit {
+  session: CafeSession;
+  field: 'credit' | 'consumed';
+}
+
+export interface PaySessionPayload {
+  amountPaid: number;
+  subscriptionOfferIds: string[];
+  createSubscriptionDebt: boolean;
+  withoutVat: boolean;
 }

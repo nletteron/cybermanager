@@ -23,6 +23,10 @@ public class SaleJpaEntity {
     public UUID id;
     public UUID customerId;
     public UUID sessionId;
+
+    @Column(name = "vat_exempt_session_id")
+    public UUID vatExemptSessionId;
+
     public String type;
     public LocalDateTime soldAt;
     public BigDecimal totalAmount;

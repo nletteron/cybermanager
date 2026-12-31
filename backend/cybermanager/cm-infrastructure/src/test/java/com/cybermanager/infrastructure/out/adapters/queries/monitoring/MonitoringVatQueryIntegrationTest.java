@@ -72,6 +72,26 @@ class MonitoringVatQueryIntegrationTest extends AbstractCybermanagerJpaTest {
         assertThat(activity.getLast().purchasedAt()).isEqualTo(purchasedAt);
     }
 
+    @Test
+    void shouldOnlyReportPurchasesAndSessionsThatRemainSubjectToVat() {
+        var purchasedAt = LocalDateTime.of(2026, 8, 12, 12, 0);
+        var customer = UUID.randomUUID();
+        var excluded = sale(customer, purchasedAt, "PRODUCTS", "Café", "4.00", "0.80");
+        excluded.vatExemptSessionId = UUID.randomUUID();
+        var excludedLegacy = sale(customer, purchasedAt, "SUBSCRIPTION", "Forfait", "12.00", null);
+        excludedLegacy.vatExemptSessionId = excluded.vatExemptSessionId;
+        var zeroRate = sale(customer, purchasedAt, "PRODUCTS", "Thé", "4.00", "0.00");
+        var session = new CafeSessionJpaEntity();
+        session.customerId = customer;
+        session.calculatedPrice = new BigDecimal("4.50");
+        session.endedAt = purchasedAt;
+        session.vatExempt = true;
+
+        assertThat(query.activity(List.of(excluded, excludedLegacy, zeroRate), List.of(session)).toList())
+                .extracting(VatActivityView::label, VatActivityView::vatAmount)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("Thé", new BigDecimal("0.00")));
+    }
+
     private SaleJpaEntity sale(UUID customer, LocalDateTime date, String type, String label, String price, String vat) {
         var sale = new SaleJpaEntity();
         sale.customerId = customer;

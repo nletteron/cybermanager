@@ -55,12 +55,12 @@ public class CreateSubscriptionSaleUseCase {
         var offer = subscriptionOfferRepository.findById(new SubscriptionOfferId(command.subscriptionOfferId()))
                 .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.SUBSCRIPTION_OFFER_NOT_FOUND, "Subscription offer not found"));
         int quantity = Math.max(1, command.quantity());
+        validateSessionLink(command.customerId(), command.sessionId());
         Customer customer = customerRepository.findById(new CustomerId(command.customerId()))
                 .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.CUSTOMER_NOT_FOUND, "Customer not found"));
         customerRepository.save(customer.addSubscriptionMinutes(offer.includedMinutes() * quantity));
         var totalAmount = new Money(offer.price().amount().multiply(BigDecimal.valueOf(quantity)));
         var lines = List.of(SaleLine.withVatRate(offer.name(), quantity, offer.price(), totalAmount, offer.vatRate()));
-        validateSessionLink(command.customerId(), command.sessionId());
         var sale = saleRepository.save(Sale.create(new CustomerId(command.customerId()), command.sessionId(), SaleType.SUBSCRIPTION, LocalDateTime.now(), lines, totalAmount));
         createDebtIfRequested(command.customerId(), command.createDebt(), debtLabelForSale(sale), totalAmount, sale);
         LOGGER.info("Subscription sale created saleId={} customerId={} includedMinutes={} quantity={}", sale.id().value(), sale.customerId().value(), offer.includedMinutes() * quantity, quantity);
@@ -76,10 +76,13 @@ public class CreateSubscriptionSaleUseCase {
 
     private void validateSessionLink(java.util.UUID customerId, java.util.UUID sessionId) {
         if (sessionId != null) {
-            var session = sessionRepository.findById(new com.cybermanager.domain.valueobjects.session.SessionId(sessionId))
+            var session = sessionRepository.findByIdForUpdate(new com.cybermanager.domain.valueobjects.session.SessionId(sessionId))
                     .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.SESSION_NOT_FOUND, "Session not found"));
             if (!session.customerId().equals(new CustomerId(customerId))) {
                 throw new BusinessException(BusinessErrorType.VALIDATION, BusinessErrorCode.SESSION_CUSTOMER_MISMATCH, "Session does not belong to customer");
+            }
+            if (session.gifted()) {
+                throw new BusinessException(BusinessErrorType.CONFLICT, BusinessErrorCode.SESSION_ALREADY_PAID, "Session is already paid");
             }
         }
     }

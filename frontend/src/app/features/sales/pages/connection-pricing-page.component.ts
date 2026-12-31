@@ -3,13 +3,14 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { DraggableModalDirective } from '../../../shared/directives/draggable-modal.directive';
 import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import type { ConnectionPricingTier } from '../models/sales.models';
 import { SalesApiService } from '../services/sales-api.service';
 
 @Component({
   selector: 'app-connection-pricing-page',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, ResultMessageDirective],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, DraggableModalDirective, ResultMessageDirective],
   template: `
     <section class="page">
       <header class="hero">
@@ -138,8 +139,8 @@ import { SalesApiService } from '../services/sales-api.service';
       </div>
 
       <div class="modal-backdrop" *ngIf="isCalculatorOpen()" (click)="closeCalculator()">
-        <section class="confirm-modal calculator-modal" (click)="$event.stopPropagation()">
-          <div class="panel-header">
+        <section class="confirm-modal calculator-modal" appDraggableModal (click)="$event.stopPropagation()">
+          <div class="panel-header" data-modal-drag-handle>
             <div>
               <h3>Calculer un tarif de connexion</h3>
             </div>

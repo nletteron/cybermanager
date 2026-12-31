@@ -76,6 +76,7 @@ public class StopSessionUseCase {
 
         LocalDateTime stoppedAt = LocalDateTime.now();
         ConnectionPrice price = new ConnectionPrice(Money.of("0"), Money.of("0"));
+        int debitedMinutes = 0;
         if (customer.type() == CustomerType.WALK_IN) {
             ConnectionPricingRule pricing = connectionPricingRepository.getCurrentRule();
             int minutes = session.consumedMinutesUntil(stoppedAt);
@@ -84,6 +85,7 @@ public class StopSessionUseCase {
         } else {
             int consumedMinutes = session.consumedMinutesUntil(stoppedAt);
             int availableMinutes = customer.remainingMinutes();
+            debitedMinutes = Math.min(consumedMinutes, availableMinutes);
             int overtimeMinutes = Math.max(0, consumedMinutes - availableMinutes);
             if (overtimeMinutes > 0) {
                 ConnectionPricingRule pricing = connectionPricingRepository.getCurrentRule();
@@ -102,7 +104,7 @@ public class StopSessionUseCase {
             LOGGER.debug("Subscriber minutes deducted customerId={} consumedMinutes={} remainingMinutes={}", customer.id().value(), consumedMinutes, customer.remainingMinutes());
         }
 
-        var stoppedSession = sessionRepository.save(session.stop(stoppedAt, price));
+        var stoppedSession = sessionRepository.save(session.stop(stoppedAt, price, debitedMinutes));
         LOGGER.info("Session stopped sessionId={} customerId={} paid=false calculatedPrice={}", stoppedSession.id().value(), customer.id().value(), price.grossPrice().amount());
         return toView(stoppedSession, customer);
     }

@@ -24,10 +24,10 @@ public class MonitoringApplicationService {
         this.queryAdapter = queryAdapter;
     }
 
-    public List<DailyCustomerView> customers(LocalDate startDate, LocalDate endDate) {
+    public List<DailyCustomerView> customers(LocalDate startDate, LocalDate endDate, boolean includeCollections) {
         LocalDate start = resolveStartDate(startDate, endDate);
         LocalDate end = resolveEndDate(start, endDate);
-        return queryAdapter.getDailyCustomers(start.atStartOfDay(), end.plusDays(1).atStartOfDay());
+        return queryAdapter.getDailyCustomers(start.atStartOfDay(), end.plusDays(1).atStartOfDay(), includeCollections);
     }
 
     public DailyCustomerActivityView customerActivity(UUID customerId, LocalDate startDate, LocalDate endDate) {

@@ -5,6 +5,7 @@ import com.cybermanager.domain.ports.customer.DebtRepository;
 import com.cybermanager.domain.valueobjects.customer.CustomerId;
 import com.cybermanager.domain.valueobjects.customer.DebtId;
 import com.cybermanager.domain.valueobjects.customer.DebtStatus;
+import com.cybermanager.domain.valueobjects.sales.SaleId;
 import com.cybermanager.domain.valueobjects.shared.Money;
 import com.cybermanager.infrastructure.out.adapters.persistences.repositories.customer.DebtJpaRepository;
 import com.cybermanager.infrastructure.out.entities.customer.DebtJpaEntity;
@@ -40,6 +41,16 @@ public class DebtRepositoryAdapter implements DebtRepository {
     @Override
     public Optional<DebtRecord> findById(DebtId debtId) {
         return repository.findById(debtId.value()).map(this::toDomain);
+    }
+
+    @Override
+    public Optional<DebtRecord> findByIdForUpdate(DebtId debtId) {
+        return repository.findByIdForUpdate(debtId.value()).map(this::toDomain);
+    }
+
+    @Override
+    public Optional<DebtRecord> findCurrentBySaleIdForUpdate(SaleId saleId) {
+        return repository.findCurrentBySaleIdForUpdate(saleId.value()).map(this::toDomain);
     }
 
     @Override

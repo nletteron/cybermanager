@@ -14,6 +14,10 @@ public interface CafeSessionRepository {
 
     Optional<CafeSession> findById(SessionId sessionId);
 
+    Optional<CafeSession> findByIdForUpdate(SessionId sessionId);
+
+    List<CafeSession> findUnpaidForUpdate();
+
     List<CafeSession> findByDay(LocalDate date);
 
     List<CafeSession> findAll();

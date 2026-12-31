@@ -27,9 +27,9 @@ class MonitoringApplicationServiceTest {
 
         LocalDate today = LocalDate.now();
 
-        service.customers(null, null);
+        service.customers(null, null, false);
 
-        verify(queryAdapter).getDailyCustomers(today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+        verify(queryAdapter).getDailyCustomers(today.atStartOfDay(), today.plusDays(1).atStartOfDay(), false);
     }
 
     @Test
@@ -54,9 +54,9 @@ class MonitoringApplicationServiceTest {
         MonitoringApplicationService service = new MonitoringApplicationService(queryAdapter);
         LocalDate date = LocalDate.of(2026, 8, 12);
 
-        service.customers(null, date);
+        service.customers(null, date, true);
 
-        verify(queryAdapter).getDailyCustomers(date.atStartOfDay(), date.plusDays(1).atStartOfDay());
+        verify(queryAdapter).getDailyCustomers(date.atStartOfDay(), date.plusDays(1).atStartOfDay(), true);
     }
 
     @Test
@@ -65,7 +65,7 @@ class MonitoringApplicationServiceTest {
         MonitoringApplicationService service = new MonitoringApplicationService(queryAdapter);
         LocalDate start = LocalDate.of(2026, 8, 12);
 
-        var exception = assertThrows(BusinessException.class, () -> service.customers(start, start.minusDays(1)));
+        var exception = assertThrows(BusinessException.class, () -> service.customers(start, start.minusDays(1), false));
 
         assertEquals(BusinessErrorCode.MONITORING_PERIOD_INVALID, exception.businessErrorCode());
         verifyNoInteractions(queryAdapter);

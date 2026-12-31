@@ -25,7 +25,7 @@ public class SettleDebtUseCase {
     }
 
     public void execute(SettleDebtCommand command) {
-        var debt = debtRepository.findById(new DebtId(command.debtId()))
+        var debt = debtRepository.findByIdForUpdate(new DebtId(command.debtId()))
                 .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.DEBT_NOT_FOUND, "Debt not found"));
         debtRepository.save(debt.settle(LocalDateTime.now(), command.comment()));
     }

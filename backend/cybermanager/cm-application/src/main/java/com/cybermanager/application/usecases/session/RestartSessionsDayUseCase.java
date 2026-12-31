@@ -1,5 +1,6 @@
 package com.cybermanager.application.usecases.session;
 
+import com.cybermanager.application.services.session.AdjustedSessionTime;
 import com.cybermanager.application.services.shared.BusinessException;
 import com.cybermanager.application.services.shared.DateTimeLabelFormatter;
 import com.cybermanager.domain.businessobjects.customer.Customer;
@@ -54,24 +55,30 @@ public class RestartSessionsDayUseCase {
     }
 
     public int execute(RestartSessionsDayCommand command) {
-        var sessionsToClose = sessionRepository.findAll().stream()
-                .filter(session -> !session.paid())
-                .toList();
+        var sessionsToClose = sessionRepository.findUnpaidForUpdate();
 
         for (var session : sessionsToClose) {
             var customer = customerRepository.findById(session.customerId())
                     .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.CUSTOMER_NOT_FOUND, "Customer not found"));
             var closedSession = closeSessionForDayEnd(session, customer);
-            if (closedSession.calculatedPrice().amount().signum() > 0) {
+            var price = new ConnectionPrice(closedSession.calculatedPrice(), closedSession.connectionVatAmount());
+            if (closedSession.manualCreditMinutes() != null) {
+                price = AdjustedSessionTime.quote(closedSession, customer, connectionPricingRepository);
+                var adjustedCustomer = AdjustedSessionTime.settleCredit(closedSession, customer);
+                if (!adjustedCustomer.equals(customer)) {
+                    customerRepository.save(adjustedCustomer);
+                }
+            }
+            if (price.grossPrice().amount().signum() > 0) {
                 debtRepository.save(DebtRecord.create(
                         customer.id(),
                         sessionDebtLabel(customer.type(), closedSession.startedAt()),
-                        closedSession.calculatedPrice(),
+                        price.grossPrice(),
                         LocalDateTime.now()
                 ));
             }
             createDebtsForSessionSales(closedSession, customer);
-            sessionRepository.save(closedSession.settle(closedSession.calculatedPrice(), closedSession.connectionVatAmount(), LocalDateTime.now()));
+            sessionRepository.save(closedSession.settle(price.grossPrice(), price.vatAmount(), LocalDateTime.now()));
         }
         LOGGER.info("Sessions day restart executed archivedSessionCount={}", sessionsToClose.size());
         return sessionsToClose.size();

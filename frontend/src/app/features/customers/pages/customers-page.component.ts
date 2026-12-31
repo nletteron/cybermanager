@@ -5,7 +5,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
+import { DraggableModalDirective } from '../../../shared/directives/draggable-modal.directive';
 import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
+import { CustomerCommentComponent } from '../components/customer-comment.component';
 import type { Customer, CustomerDetails, CustomerPurchase } from '../models/customer.models';
 import { CustomersApiService } from '../services/customers-api.service';
 import type { Product } from '../../products/models/product.models';
@@ -16,7 +18,7 @@ import { SubscriptionOffersApiService } from '../../subscriptions/services/subsc
 
 @Component({
   selector: 'app-customers-page',
-  imports: [CommonModule, ReactiveFormsModule, ResultMessageDirective],
+  imports: [CommonModule, ReactiveFormsModule, CustomerCommentComponent, DraggableModalDirective, ResultMessageDirective],
   template: `
     <section class="page">
       <header class="hero">
@@ -130,6 +132,7 @@ import { SubscriptionOffersApiService } from '../../subscriptions/services/subsc
                   <span>Nom du client</span>
                   <input formControlName="name" />
                 </label>
+                <app-customer-comment [customerId]="customer.customerId" [readOnly]="true" />
                 <div class="facts">
                   <p><strong>Type :</strong> <span [class]="customerTypeChipClass(customer.type)">{{ customerTypeLabel(customer.type) }}</span></p>
                   <p><strong>Abonnements :</strong> {{ customer.currentSubscriptionLabel ?? 'Aucun' }}</p>
@@ -137,7 +140,7 @@ import { SubscriptionOffersApiService } from '../../subscriptions/services/subsc
                   <p><strong>Credit disponible :</strong> {{ customer.remainingMinutes }} min</p>
                   <p><strong>Total paye sur tous les achats :</strong> {{ totalPaidPurchases(customer) | number:'1.2-2' }} EUR</p>
                   <p><strong>Total paye sur forfaits et produits :</strong> {{ totalPaidSales(customer) | number:'1.2-2' }} EUR</p>
-                  <p *ngIf="customer.debts.length > 0" class="debt-summary"><strong>Dettes :</strong> <span class="money-alert-icon debt-indicator" title="Dettes ouvertes"><span class="bill back"></span><span class="bill front"></span><span class="slash"></span></span></p>
+                  <p *ngIf="hasOpenDebt(customer)" class="debt-summary"><strong>Dettes :</strong> <span class="money-alert-icon debt-indicator" title="Dettes ouvertes"><span class="bill back"></span><span class="bill front"></span><span class="slash"></span></span></p>
                 </div>
                 <div class="actions">
                   <button type="submit" [disabled]="editForm.invalid">Enregistrer</button>
@@ -169,14 +172,25 @@ import { SubscriptionOffersApiService } from '../../subscriptions/services/subsc
                 </table>
                 <ng-template #emptyPurchases><p class="muted">Aucun achat ni dette ouverte.</p></ng-template>
               </div>
+              @let gifts = customerGifts(customer);
+              @if (gifts.length > 0) {
+                <section class="stack">
+                  <h4>Cadeaux</h4>
+                  <ul>
+                    @for (gift of gifts; track gift.debtId) {
+                      <li>{{ gift.label }} · {{ gift.settledAt | date:'dd/MM/yyyy HH:mm' }}</li>
+                    }
+                  </ul>
+                </section>
+              }
             </section>
           </ng-template>
         </article>
       </div>
 
       <div class="modal-backdrop" *ngIf="actionModal() && selected() as customer" (click)="closeActionModal()">
-        <div class="confirm-modal" (click)="$event.stopPropagation()">
-          <div class="side-panel-header">
+        <div class="confirm-modal" appDraggableModal (click)="$event.stopPropagation()">
+          <div class="side-panel-header" data-modal-drag-handle>
             <div>
               <h3>{{ actionModal() === 'subscription' ? 'Ajouter un abonnement' : 'Vendre un produit' }}</h3>
               <p class="muted">{{ customer.name }}</p>
@@ -473,6 +487,14 @@ export class CustomersPageComponent {
     return customer.purchases
       .filter((purchase) => !purchase.openDebt)
       .reduce((total, purchase) => total + purchase.totalAmount, 0);
+  }
+
+  hasOpenDebt(customer: CustomerDetails): boolean {
+    return customer.debts.some((debt) => debt.status === 'OPEN');
+  }
+
+  customerGifts(customer: CustomerDetails): CustomerDetails['debts'] {
+    return customer.debts.filter((debt) => debt.status === 'GIFT');
   }
 
   totalPaidSales(customer: CustomerDetails): number {

@@ -1,6 +1,7 @@
 package com.cybermanager.api.dtos.monitoring;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 public record DayCustomerResponse(
@@ -14,7 +15,8 @@ public record DayCustomerResponse(
         BigDecimal collectedTotal,
         String state,
         BigDecimal vatTotal,
-        long missingVatCount
+        long missingVatCount,
+        List<CollectedSaleResponse> collections
 ) {
 
 }

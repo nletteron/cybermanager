@@ -9,11 +9,20 @@ import { CustomersApiService } from '../services/customers-api.service';
   selector: 'app-customer-comment',
   imports: [ReactiveFormsModule, ResultMessageDirective],
   template: `
-    <div [formGroup]="form" class="stack">
-      <label class="field">
-        <span>Commentaire client</span>
-        <textarea formControlName="comment" rows="1" maxlength="2000" (blur)="save()" [readOnly]="loading() || saving()" placeholder="Ajouter un commentaire"></textarea>
-      </label>
+    <div class="stack">
+      @if (readOnly()) {
+        <div class="field">
+          <span>Commentaire client</span>
+          @if (!loading() && !loadFailed()) {
+            <p class="saved-comment">{{ form.controls.comment.value || 'Aucun commentaire' }}</p>
+          }
+        </div>
+      } @else {
+        <label [formGroup]="form" class="field">
+          <span>Commentaire client</span>
+          <textarea formControlName="comment" rows="1" maxlength="2000" (blur)="save()" [readOnly]="loading() || saving()" placeholder="Ajouter un commentaire"></textarea>
+        </label>
+      }
       <ng-container [appResultMessage]="error()" />
       <ng-container [appResultMessage]="notice()" resultKind="success" />
       @if (loadFailed()) {
@@ -32,6 +41,7 @@ export class CustomerCommentComponent {
   private lastSavedComment: string | null = null;
   private contextVersion = 0;
   readonly customerId = input.required<string>();
+  readonly readOnly = input(false);
   readonly form = inject(FormBuilder).nonNullable.group({ comment: ['', Validators.maxLength(2000)] });
   readonly loading = signal(true);
   readonly saving = signal(false);

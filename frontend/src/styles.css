@@ -893,6 +893,23 @@ button.danger,
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.26);
 }
 
+:where([appDraggableModal]) {
+  max-width: 100%;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+[data-modal-drag-handle] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.is-modal-dragging,
+.is-modal-dragging [data-modal-drag-handle] {
+  cursor: grabbing;
+}
+
 .confirm-body {
   margin-top: 0.8rem;
 }

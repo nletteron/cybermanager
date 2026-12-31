@@ -1,6 +1,14 @@
 **
 !backend/
 !backend/**
+!configuration/
+!configuration/backends/
+!configuration/backends/cybermanager/
+!configuration/backends/cybermanager/db/
+!configuration/backends/cybermanager/db/migration/
+!configuration/backends/cybermanager/db/migration/**
+!configuration/prod/
+!configuration/prod/start-backend.sh
 **/target/
 **/*.log
 **/.env

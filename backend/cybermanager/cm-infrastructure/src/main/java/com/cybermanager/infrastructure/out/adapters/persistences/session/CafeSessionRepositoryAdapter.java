@@ -35,16 +35,30 @@ public class CafeSessionRepositoryAdapter implements CafeSessionRepository {
         entity.pausedSeconds = session.pausedSeconds();
         entity.pausedMinutes = session.pausedSeconds() / 60;
         entity.consumedSeconds = session.consumedSeconds();
-        entity.consumedMinutes = (session.consumedSeconds() + 59) / 60;
+        entity.consumedMinutes = CafeSession.roundUpMinutes(session.consumedSeconds());
+        entity.debitedMinutes = session.debitedMinutes();
+        entity.manualCreditMinutes = session.manualCreditMinutes();
         entity.calculatedPrice = session.calculatedPrice().amount();
         entity.connectionVatAmount = session.connectionVatAmount() == null ? null : session.connectionVatAmount().amount();
         entity.paidAt = session.paidAt();
+        entity.vatExempt = session.vatExempt();
+        entity.gifted = session.gifted();
         return toDomain(repository.save(entity));
     }
 
     @Override
     public Optional<CafeSession> findById(SessionId sessionId) {
         return repository.findById(sessionId.value()).map(this::toDomain);
+    }
+
+    @Override
+    public Optional<CafeSession> findByIdForUpdate(SessionId sessionId) {
+        return repository.findByIdForUpdate(sessionId.value()).map(this::toDomain);
+    }
+
+    @Override
+    public List<CafeSession> findUnpaidForUpdate() {
+        return repository.findUnpaidForUpdate().stream().map(this::toDomain).toList();
     }
 
     @Override
@@ -89,7 +103,11 @@ public class CafeSessionRepositoryAdapter implements CafeSessionRepository {
                 consumedSeconds,
                 new Money(entity.calculatedPrice == null ? java.math.BigDecimal.ZERO : entity.calculatedPrice),
                 entity.connectionVatAmount == null ? null : new Money(entity.connectionVatAmount),
-                entity.paidAt
+                entity.paidAt,
+                entity.vatExempt,
+                entity.gifted,
+                entity.debitedMinutes,
+                entity.manualCreditMinutes
         );
     }
 

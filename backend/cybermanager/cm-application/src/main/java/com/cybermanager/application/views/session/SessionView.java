@@ -22,7 +22,18 @@ public record SessionView(
         BigDecimal purchasesAmount,
         BigDecimal openDebtAmount,
         BigDecimal totalAmountDue,
-        BigDecimal totalPaidAmount
+        BigDecimal totalPaidAmount,
+        Integer manualCreditMinutes,
+        Integer billableMinutes
 ) {
+
+    public SessionView(UUID sessionId, UUID customerId, String customerName, String customerType, int remainingMinutes,
+                       int displayRemainingMinutes, String workstation, LocalDateTime startedAt, LocalDateTime endedAt,
+                       boolean paused, boolean paid, int consumedSeconds, int consumedMinutes, BigDecimal calculatedPrice,
+                       BigDecimal purchasesAmount, BigDecimal openDebtAmount, BigDecimal totalAmountDue, BigDecimal totalPaidAmount) {
+        this(sessionId, customerId, customerName, customerType, remainingMinutes, displayRemainingMinutes, workstation,
+                startedAt, endedAt, paused, paid, consumedSeconds, consumedMinutes, calculatedPrice, purchasesAmount,
+                openDebtAmount, totalAmountDue, totalPaidAmount, null, null);
+    }
 
 }

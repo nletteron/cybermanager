@@ -34,6 +34,7 @@ Format recommande :
 - F-025-product-category-management.md
 - F-026-backend-error-management.md
 - [F-027 – Consultation et export de la TVA](F-027-vat-report.md)
+- [F-028 – Cadeaux en session](F-028-session-gifts.md)
 
 ## Cycle de vie d'une feature
 

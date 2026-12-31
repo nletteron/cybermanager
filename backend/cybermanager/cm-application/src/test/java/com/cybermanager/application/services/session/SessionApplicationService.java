@@ -32,7 +32,8 @@ class SessionApplicationService {
         this.startSessionUseCase = new StartSessionUseCase(sessionRepository, customerRepository, pricingRepository, debtRepository, saleRepository, subscriptionOfferRepository);
         this.stopSessionUseCase = new StopSessionUseCase(sessionRepository, customerRepository, pricingRepository, debtRepository, saleRepository, subscriptionOfferRepository);
         this.paySessionUseCase = new PaySessionUseCase(sessionRepository, customerRepository, pricingRepository, debtRepository, saleRepository, subscriptionOfferRepository);
-        this.getCurrentSessionsUseCase = new GetCurrentSessionsUseCase(sessionRepository, customerRepository, pricingRepository, debtRepository, saleRepository, subscriptionOfferRepository);
+        this.getCurrentSessionsUseCase = new GetCurrentSessionsUseCase(sessionRepository,
+                new SessionViewService(customerRepository, pricingRepository, debtRepository, saleRepository, subscriptionOfferRepository));
         this.restartSessionsDayUseCase = new RestartSessionsDayUseCase(sessionRepository, customerRepository, pricingRepository, debtRepository, saleRepository);
         this.pauseSessionUseCase = new PauseSessionUseCase(sessionRepository, customerRepository, pricingRepository, debtRepository, saleRepository, subscriptionOfferRepository);
         this.resumeSessionUseCase = new ResumeSessionUseCase(sessionRepository, customerRepository, pricingRepository, debtRepository, saleRepository, subscriptionOfferRepository);

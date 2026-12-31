@@ -9,6 +9,7 @@ public record DayCustomerActivityResponse(
         String name,
         List<SaleActivityResponse> sales,
         List<SessionActivityResponse> sessions,
+        List<GiftActivityResponse> gifts,
         BigDecimal totalCollected,
         BigDecimal totalDebtCreated
 ) {

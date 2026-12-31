@@ -2,7 +2,7 @@ import { HttpClient, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { environment } from '../../../../environments/environment';
-import type { CafeSession } from '../models/session.models';
+import type { CafeSession, PaySessionPayload, SessionTimeAdjustment } from '../models/session.models';
 import type { SessionDisplayPreference } from '../models/session-display-preference.models';
 
 @Injectable({ providedIn: 'root' })
@@ -34,12 +34,28 @@ export class SessionsApiService {
     return this.http.post<CafeSession>(`${this.baseUrl}/${sessionId}/stop`, {});
   }
 
-  pay(sessionId: string, payload: { amountPaid: number; subscriptionOfferIds: string[]; createSubscriptionDebt: boolean }) {
+  adjustTime(sessionId: string, payload: SessionTimeAdjustment) {
+    return this.http.patch<CafeSession>(`${this.baseUrl}/${sessionId}/time`, payload);
+  }
+
+  pay(sessionId: string, payload: PaySessionPayload) {
     return this.http.post<CafeSession>(`${this.baseUrl}/${sessionId}/pay`, payload);
   }
 
-  payWithInvoice(sessionId: string, payload: { amountPaid: number; subscriptionOfferIds: string[]; createSubscriptionDebt: boolean }) {
+  payWithInvoice(sessionId: string, payload: PaySessionPayload) {
     return this.http.post(`${this.baseUrl}/${sessionId}/pay-with-invoice`, payload, { observe: 'response', responseType: 'blob' });
+  }
+
+  gift(sessionId: string, subscriptionOfferIds: string[]) {
+    return this.http.post<CafeSession>(`${this.baseUrl}/${sessionId}/gift`, { subscriptionOfferIds });
+  }
+
+  giftPurchase(sessionId: string, saleId: string) {
+    return this.http.post<void>(`${this.baseUrl}/${sessionId}/purchases/${saleId}/gift`, {});
+  }
+
+  giftDebt(sessionId: string, debtId: string) {
+    return this.http.post<void>(`${this.baseUrl}/${sessionId}/debts/${debtId}/gift`, {});
   }
 
   restartDay() {

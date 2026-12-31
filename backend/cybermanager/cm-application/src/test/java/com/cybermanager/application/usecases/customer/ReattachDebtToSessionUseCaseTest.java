@@ -41,8 +41,8 @@ class ReattachDebtToSessionUseCaseTest {
         var second = Sale.create(customer.id(), SaleType.PRODUCTS, time, lines, Money.of("2"));
         var debt = DebtRecord.createForSale(customer.id(), "1 x Produit 1 du 02/11/2026 10:00", Money.of("2"), time, second.id().value());
         var session = CafeSession.start(customer.id(), "SESSION", time.plusHours(1));
-        when(debts.findById(debt.id())).thenReturn(Optional.of(debt));
-        when(sessions.findById(session.id())).thenReturn(Optional.of(session));
+        when(debts.findByIdForUpdate(debt.id())).thenReturn(Optional.of(debt));
+        when(sessions.findByIdForUpdate(session.id())).thenReturn(Optional.of(session));
         when(sales.findById(second.id())).thenReturn(Optional.of(second));
 
         useCase.execute(new ReattachDebtToSessionCommand("staff", Set.of("EMPLOYEE"), debt.id().value(), session.id().value()));

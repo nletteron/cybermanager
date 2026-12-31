@@ -44,18 +44,20 @@ class MonitoringVatQuery {
     }
 
     Stream<VatActivityView> activity(List<SaleJpaEntity> sales, List<CafeSessionJpaEntity> sessions, boolean includeCategories) {
+        var taxableSales = sales.stream().filter(sale -> sale.vatExemptSessionId == null).toList();
+        var taxableSessions = sessions.stream().filter(session -> !session.vatExempt).toList();
         var productLabels = includeCategories
-                ? sales.stream().filter(sale -> SaleType.PRODUCTS.name().equals(sale.type))
+                ? taxableSales.stream().filter(sale -> SaleType.PRODUCTS.name().equals(sale.type))
                         .flatMap(sale -> sale.lines.stream()).map(line -> line.label).filter(Objects::nonNull).collect(Collectors.toSet())
-                : labelsWithoutVat(sales, SaleType.PRODUCTS);
+                : labelsWithoutVat(taxableSales, SaleType.PRODUCTS);
         var products = productsByName(productLabels);
-        var offerRates = offerRates(labelsWithoutVat(sales, SaleType.SUBSCRIPTION));
-        boolean needsPricing = !labelsWithoutVat(sales, SaleType.CONNECTION_TIME).isEmpty()
-                || sessions.stream().anyMatch(session -> session.connectionVatAmount == null);
+        var offerRates = offerRates(labelsWithoutVat(taxableSales, SaleType.SUBSCRIPTION));
+        boolean needsPricing = !labelsWithoutVat(taxableSales, SaleType.CONNECTION_TIME).isEmpty()
+                || taxableSessions.stream().anyMatch(session -> session.connectionVatAmount == null);
         var pricing = needsPricing ? pricingRepository.getCurrentRule() : new ConnectionPricingRule(List.of());
-        var saleLines = sales.stream()
+        var saleLines = taxableSales.stream()
                 .flatMap(sale -> sale.lines.stream().map(line -> saleVat(sale, line, products, offerRates, pricing)));
-        var timeCharges = sessions.stream().map(session -> sessionVat(session, pricing));
+        var timeCharges = taxableSessions.stream().map(session -> sessionVat(session, pricing));
         return Stream.concat(saleLines, timeCharges);
     }
 

@@ -104,9 +104,11 @@ tbody tr{border-left:4px solid transparent}
 .detail-grid{grid-template-columns:minmax(0,1.5fr) minmax(14rem,1fr)}
 .detail-grid>section{min-width:0;align-content:start}
 .session-sale-actions{display:inline-flex;align-items:center;gap:.25rem;vertical-align:middle}
-.session-sale-actions .sale-action{width:2rem;height:2rem;padding:.3rem;background:#f1f5f9!important;color:#334155!important;box-shadow:none!important;border:1px solid #cbd5e1!important}
-.sale-action svg,.entry-group-toggle svg{width:1.15rem;height:1.15rem;flex-shrink:0}
+.session-sale-actions .sale-action,button.gift-action{width:2rem;height:2rem;padding:.3rem;background:#f1f5f9!important;color:#334155!important;box-shadow:none!important;border:1px solid #cbd5e1!important}
+.sale-action svg,.entry-group-toggle svg,.gift-action svg{width:1.15rem;height:1.15rem;flex-shrink:0}
 .entry-group-toggle[aria-pressed=true]{background:#dbeafe!important;color:#1e40af!important}
+button.gift-action{flex-shrink:0;padding:.3rem!important}
+@media(min-width:1101px){.purchase-item.compact.session-entry:has(.entry-actions-cell){grid-template-columns:minmax(0,1fr) 9.5rem 6.6rem 5.2rem}}
 @media(max-width:1100px){.detail-grid{grid-template-columns:1fr}}
 
 @media (max-width: 620px) {

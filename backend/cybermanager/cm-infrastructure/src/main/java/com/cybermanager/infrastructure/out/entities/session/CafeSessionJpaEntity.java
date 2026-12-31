@@ -36,11 +36,19 @@ public class CafeSessionJpaEntity {
     public Integer pausedSeconds;
     public Integer consumedMinutes;
     public Integer consumedSeconds;
+    public Integer debitedMinutes;
+    public Integer manualCreditMinutes;
     public BigDecimal calculatedPrice;
 
     @Column(name = "connection_purchase_vat_amount", precision = 38, scale = 2)
     public BigDecimal connectionVatAmount;
     public LocalDateTime paidAt;
+
+    @Column(name = "vat_exempt", nullable = false)
+    public boolean vatExempt;
+
+    @Column(nullable = false)
+    public boolean gifted;
 
 }
 

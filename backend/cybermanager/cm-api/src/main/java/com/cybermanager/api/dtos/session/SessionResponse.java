@@ -22,7 +22,9 @@ public record SessionResponse(
         BigDecimal purchasesAmount,
         BigDecimal openDebtAmount,
         BigDecimal totalAmountDue,
-        BigDecimal totalPaidAmount
+        BigDecimal totalPaidAmount,
+        Integer manualCreditMinutes,
+        Integer billableMinutes
 ) {
 
 }

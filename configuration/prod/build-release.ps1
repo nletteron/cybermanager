@@ -8,12 +8,9 @@ if (!$OutputDirectory) {
 }
 $outputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 $outputExists = Test-Path -LiteralPath $outputPath
-$archivePath = Join-Path $outputPath 'images/cybermanager.tar'
-$manifestPath = Join-Path $outputPath 'images/manifest.json'
-if ($outputExists -and (!(Test-Path -LiteralPath (Join-Path $outputPath 'images/.gitkeep') -PathType Leaf) -or
-        (Test-Path -LiteralPath (Join-Path $outputPath 'configurations/.env')) -or
-        ((Test-Path -LiteralPath $archivePath) -and (Test-Path -LiteralPath $manifestPath)))) {
-    throw "Le chemin de livraison existe deja : $outputPath. Choisis un nouveau dossier."
+if ($outputExists -and
+        !(Test-Path -LiteralPath (Join-Path $outputPath 'images/.gitkeep') -PathType Leaf)) {
+    throw "Le chemin existe et ne correspond pas a un paquet CyberManager : $outputPath"
 }
 
 function Get-MavenVersion([string]$Module) {
@@ -29,6 +26,41 @@ function Invoke-Docker([string[]]$Arguments) {
     & docker @Arguments
     if ($LASTEXITCODE -ne 0) {
         throw "docker $($Arguments[0]) a echoue (code $LASTEXITCODE)."
+    }
+}
+
+function Publish-Release([string]$Stage, [string]$Destination) {
+    $files = Get-ChildItem -LiteralPath $Stage -Force -Recurse -File |
+        Sort-Object { $_.Directory.Name -eq 'images' }, Name
+    $backupRoot = Join-Path $Stage '.previous'
+    $published = [System.Collections.Generic.List[hashtable]]::new()
+
+    try {
+        foreach ($file in $files) {
+            $relativePath = $file.FullName.Substring($Stage.Length + 1)
+            $target = Join-Path $Destination $relativePath
+            [IO.Directory]::CreateDirectory((Split-Path -Parent $target)) | Out-Null
+            $backup = $null
+
+            if ([IO.File]::Exists($target)) {
+                $backup = Join-Path $backupRoot $relativePath
+                [IO.Directory]::CreateDirectory((Split-Path -Parent $backup)) | Out-Null
+                [IO.File]::Replace($file.FullName, $target, $backup)
+            } else {
+                [IO.File]::Move($file.FullName, $target)
+            }
+            $published.Add(@{ Source = $file.FullName; Target = $target; Backup = $backup })
+        }
+    } catch {
+        for ($index = $published.Count - 1; $index -ge 0; $index--) {
+            $file = $published[$index]
+            if ($file.Backup) {
+                [IO.File]::Replace($file.Backup, $file.Target, [NullString]::Value)
+            } else {
+                [IO.File]::Move($file.Target, $file.Source)
+            }
+        }
+        throw
     }
 }
 
@@ -69,6 +101,7 @@ foreach ($image in $images) {
 
 $parent = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $outputPath)
 $stage = Join-Path $parent.FullName ('.cybermanager-' + [guid]::NewGuid().ToString('N'))
+$keepStage = $false
 try {
     foreach ($directory in @('configurations/auth', 'configurations/cybermanager',
             'configurations/database', 'configurations/frontend')) {
@@ -97,16 +130,27 @@ try {
     $references = @($manifest.Values | ForEach-Object { $_.reference })
     Invoke-Docker (@('image', 'save', '--output', (Join-Path $stage 'images/cybermanager.tar')) + $references)
     if ($outputExists) {
-        Get-ChildItem -LiteralPath $stage -Force | Where-Object Name -ne 'images' |
-            Copy-Item -Destination $outputPath -Recurse -Force
-        Move-Item -LiteralPath (Join-Path $stage 'images/cybermanager.tar') -Destination $archivePath -Force
-        Move-Item -LiteralPath (Join-Path $stage 'images/manifest.json') -Destination $manifestPath -Force
+        $publishLock = [IO.FileStream]::new((Join-Path $outputPath 'images/.release.lock'),
+            [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::Write, [IO.FileShare]::None,
+            4096, [IO.FileOptions]::DeleteOnClose)
+        try {
+            Publish-Release $stage $outputPath
+        } catch {
+            $backupRoot = Join-Path $stage '.previous'
+            $keepStage = (Test-Path -LiteralPath $backupRoot -PathType Container) -and
+                ($null -ne (Get-ChildItem -LiteralPath $backupRoot -Force -Recurse -File | Select-Object -First 1))
+            throw
+        } finally {
+            $publishLock.Dispose()
+        }
     } else {
         [System.IO.Directory]::Move($stage, $outputPath)
     }
     Write-Host "Livraison generee : $outputPath"
 } finally {
-    if ((Test-Path -LiteralPath $stage) -and (Resolve-Path -LiteralPath $stage).Path -eq $stage) {
+    if ($keepStage) {
+        Write-Warning "Dossier de publication conserve pour recuperation : $stage"
+    } elseif ((Test-Path -LiteralPath $stage) -and (Resolve-Path -LiteralPath $stage).Path -eq $stage) {
         Remove-Item -LiteralPath $stage -Recurse -Force
     }
 }

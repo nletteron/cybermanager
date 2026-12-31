@@ -9,6 +9,7 @@ public record DailyCustomerActivityView(
         String name,
         List<SaleActivityView> sales,
         List<SessionActivityView> sessions,
+        List<GiftActivityView> gifts,
         BigDecimal totalCollected,
         BigDecimal totalDebtCreated
 ) {

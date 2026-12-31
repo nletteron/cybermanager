@@ -8,7 +8,9 @@ Sur le poste de build, prévoir Docker Desktop en mode conteneurs Linux, Maven e
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File configuration/prod/build-release.ps1
 ```
 
-Git conserve la structure de `packages/cybermanager`, y compris les dossiers vides, les modèles de configuration et les lanceurs. Le script complète ce dossier après un clonage en générant l’archive Docker et son manifeste. Ces deux fichiers, les secrets locaux, les dumps et les journaux restent hors Git. Pour conserver plusieurs livraisons, ajouter `-OutputDirectory` avec un chemin encore libre. Les postes cibles doivent pouvoir exécuter l’architecture des images construites.
+Chaque exécution actualise les fichiers de livraison dans `packages/cybermanager` après la construction et l’export des images. L’archive, son manifeste, les lanceurs et les configurations fournies sont remplacés. Le fichier `configurations/.env`, les dumps et les journaux sont conservés.
+
+Git conserve la structure du paquet, y compris les dossiers vides, les modèles de configuration et les lanceurs. Les images générées, leur manifeste, les secrets locaux, les dumps et les journaux restent hors Git. Pour conserver plusieurs livraisons, utiliser `-OutputDirectory` avec un dossier distinct. Les postes cibles doivent pouvoir exécuter l’architecture des images construites.
 
 | Image | Source du tag | Port interne |
 | --- | --- | --- |
@@ -49,7 +51,7 @@ cybermanager/
   dumps/
 ```
 
-Après installation de Docker Desktop, le lanceur peut importer les images et démarrer hors ligne. La première exécution crée `configurations/.env` avec un mot de passe PostgreSQL et un secret JWT aléatoires propres à l’installation. Conserver ce fichier pour les relances et les mises à jour.
+Après installation de Docker Desktop, le lanceur peut importer les images et démarrer hors ligne. Une première installation crée `configurations/.env` avec un mot de passe PostgreSQL et un secret JWT aléatoires. Si un volume PostgreSQL est déjà présent et que le fichier `.env` manque, remettre le fichier de cette installation pour reprendre ses données.
 
 La première installation sur un volume neuf active la baseline Flyway à la version 0. Les deux API appliquent leurs migrations dans le schéma `cybermanager`, chacune avec sa propre table d’historique, puis Hibernate valide le schéma. Après le premier démarrage réussi, régler `CM_FLYWAY_BASELINE_ON_MIGRATE=false` dans `.env` et relancer.
 
@@ -94,9 +96,12 @@ Chaque installation complète sur un poste utilise sa propre base. Pour partager
 
 ## Mettre à jour
 
-1. Sauvegarder la base via l’application et conserver le dump, le fichier `.env` et les personnalisations de configuration.
-2. Arrêter l’ancienne livraison avec `demarrer.cmd stop`.
-3. Installer le nouveau dossier `cybermanager` avec son archive, son manifeste et ses configurations. Reprendre le fichier `.env` précédent et reporter les personnalisations sur les nouvelles configurations. Garder les migrations livrées avec les nouvelles images.
-4. Relancer avec `demarrer.cmd`. Flyway applique les nouvelles migrations au démarrage et le volume PostgreSQL existant est réutilisé.
+Pour une livraison d’images, remplacer ensemble `images/cybermanager.tar` et `images/manifest.json` dans le dossier installé, puis relancer `demarrer.cmd`. Conserver `configurations/.env`. Compose rattache le volume indiqué par `CM_DB_VOLUME_NAME` au conteneur PostgreSQL, y compris après suppression et recréation du conteneur.
+
+Les images API et Auth contiennent leurs scripts Flyway sous `/app/db/migration`, en dehors des JAR. Au lancement, Flyway applique les migrations manquantes même si les dossiers de migrations du poste proviennent d'une livraison antérieure. Les scripts locaux des dossiers standard sont pris en compte et restent soumis à la validation Flyway. Un autre emplacement explicitement configuré dans `CM_FLYWAY_LOCATIONS` est utilisé directement.
+
+Sauvegarder la base avant une mise à jour. Si la livraison modifie un fichier de configuration utilisé sur le poste, y reporter les personnalisations avant de redémarrer.
+
+Pour repartir volontairement avec une base vide, choisir un nom de volume neuf dans `CM_DB_VOLUME_NAME` et activer `CM_FLYWAY_BASELINE_ON_MIGRATE=true` pour le premier démarrage sur ce volume. Conserver le nom du nouveau volume dans `.env` pour les relances suivantes.
 
 Les migrations Flyway déjà appliquées gardent leur contenu et leur numérotation. Un retour à des images antérieures exige une base compatible avec cette version.

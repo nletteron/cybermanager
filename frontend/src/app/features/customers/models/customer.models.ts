@@ -35,5 +35,5 @@ export interface CustomerComment {
 export interface CustomerDetails extends Customer {
   currentSubscriptionLabel: string | null;
   purchases: CustomerPurchase[];
-  debts: { debtId: string; label: string; amount: number; status: 'OPEN' | 'SETTLED'; createdAt: string; settledAt: string | null }[];
+  debts: { debtId: string; label: string; amount: number; status: 'OPEN' | 'SETTLED' | 'GIFT'; createdAt: string; settledAt: string | null }[];
 }

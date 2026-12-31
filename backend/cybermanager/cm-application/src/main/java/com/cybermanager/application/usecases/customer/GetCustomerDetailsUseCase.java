@@ -51,9 +51,7 @@ public class GetCustomerDetailsUseCase {
                 .values()
                 .stream()
                 .toList();
-        String currentSubscription = sales.stream()
-                .filter(sale -> sale.type() == SaleType.SUBSCRIPTION)
-                .findFirst()
+        String currentSubscription = saleRepository.findLatestSubscription(customer.id())
                 .map(sale -> sale.lines().isEmpty() ? "Abonnement actif" : sale.lines().getFirst().label())
                 .orElse(null);
 

@@ -18,8 +18,14 @@ public record Sale(
         SaleType type,
         LocalDateTime soldAt,
         List<SaleLine> lines,
-        Money totalAmount
+        Money totalAmount,
+        UUID vatExemptSessionId
 ) {
+
+    public Sale(SaleId id, CustomerId customerId, UUID sessionId, SaleType type, LocalDateTime soldAt,
+                List<SaleLine> lines, Money totalAmount) {
+        this(id, customerId, sessionId, type, soldAt, lines, totalAmount, null);
+    }
 
     public Sale {
         Objects.requireNonNull(id, "id is required");
@@ -39,6 +45,10 @@ public record Sale(
 
     public static Sale create(CustomerId customerId, UUID sessionId, SaleType type, LocalDateTime soldAt, List<SaleLine> lines, Money totalAmount) {
         return new Sale(SaleId.newId(), customerId, sessionId, type, soldAt, lines, totalAmount);
+    }
+
+    public Sale excludeFromVat(UUID settlementSessionId) {
+        return new Sale(id, customerId, sessionId, type, soldAt, lines, totalAmount, Objects.requireNonNull(settlementSessionId));
     }
 
 }

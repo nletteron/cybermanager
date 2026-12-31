@@ -21,8 +21,27 @@ public record CafeSession(
         int consumedSeconds,
         Money calculatedPrice,
         Money connectionVatAmount,
-        LocalDateTime paidAt
+        LocalDateTime paidAt,
+        boolean vatExempt,
+        boolean gifted,
+        Integer debitedMinutes,
+        Integer manualCreditMinutes
 ) {
+
+    public CafeSession(SessionId id, CustomerId customerId, String workstation, LocalDateTime startedAt,
+                       LocalDateTime endedAt, LocalDateTime pausedAt, boolean paid, int pausedSeconds,
+                       int consumedSeconds, Money calculatedPrice, Money connectionVatAmount, LocalDateTime paidAt,
+                       boolean vatExempt, boolean gifted) {
+        this(id, customerId, workstation, startedAt, endedAt, pausedAt, paid, pausedSeconds, consumedSeconds,
+                calculatedPrice, connectionVatAmount, paidAt, vatExempt, gifted, null, null);
+    }
+
+    public CafeSession(SessionId id, CustomerId customerId, String workstation, LocalDateTime startedAt,
+                       LocalDateTime endedAt, LocalDateTime pausedAt, boolean paid, int pausedSeconds,
+                       int consumedSeconds, Money calculatedPrice, Money connectionVatAmount, LocalDateTime paidAt) {
+        this(id, customerId, workstation, startedAt, endedAt, pausedAt, paid, pausedSeconds, consumedSeconds,
+                calculatedPrice, connectionVatAmount, paidAt, false, false);
+    }
 
     public CafeSession(SessionId id, CustomerId customerId, String workstation, LocalDateTime startedAt,
                        LocalDateTime endedAt, LocalDateTime pausedAt, boolean paid, int pausedSeconds,
@@ -43,6 +62,9 @@ public record CafeSession(
         }
         if (consumedSeconds < 0) {
             throw new IllegalArgumentException("Consumed seconds cannot be negative");
+        }
+        if ((debitedMinutes != null && debitedMinutes < 0) || (manualCreditMinutes != null && manualCreditMinutes < 0)) {
+            throw new IllegalArgumentException("Credit minutes cannot be negative");
         }
     }
 
@@ -77,20 +99,77 @@ public record CafeSession(
                 pausedSecondsUntil(endedAt), consumedSecondsUntil(endedAt), price.grossPrice(), price.vatAmount(), null);
     }
 
+    public CafeSession stop(LocalDateTime endedAt, ConnectionPrice price, int debitedMinutes) {
+        return new CafeSession(id, customerId, workstation, startedAt, endedAt, null, false,
+                pausedSecondsUntil(endedAt), consumedSecondsUntil(endedAt), price.grossPrice(), price.vatAmount(),
+                null, false, false, debitedMinutes, null);
+    }
+
+    public CafeSession adjustTime(int seconds, int creditMinutes) {
+        if (active() || paid) {
+            throw new IllegalStateException("Only a stopped unpaid session can be adjusted");
+        }
+        return new CafeSession(id, customerId, workstation, startedAt, endedAt, null, false, pausedSeconds,
+                seconds, calculatedPrice, connectionVatAmount, null, vatExempt, gifted, debitedMinutes, creditMinutes);
+    }
+
+    public CafeSession correctTime(int seconds, Integer debitedMinutes, ConnectionPrice price, Integer legacyCredit) {
+        if (active() || paid) {
+            throw new IllegalStateException("Only a stopped unpaid session can be adjusted");
+        }
+        return new CafeSession(id, customerId, workstation, startedAt, endedAt, null, false, pausedSeconds,
+                seconds, price.grossPrice(), price.vatAmount(), null, vatExempt, gifted, debitedMinutes, legacyCredit);
+    }
+
+    public static int roundUpMinutes(int seconds) {
+        return (int) ((seconds + 59L) / 60);
+    }
+
+    public int minutesToCover() {
+        return Math.max(0, roundUpMinutes(consumedSeconds) - (manualCreditMinutes == null ? 0 : manualCreditMinutes));
+    }
+
+    public int billableMinutes(int remainingMinutes) {
+        return (int) Math.max(0, minutesToCover() - availableCreditMinutes(remainingMinutes));
+    }
+
+    public int creditAfterSettlement(int remainingMinutes) {
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0, availableCreditMinutes(remainingMinutes) - minutesToCover()));
+    }
+
+    private long availableCreditMinutes(int remainingMinutes) {
+        return (long) remainingMinutes + (debitedMinutes == null ? 0 : debitedMinutes);
+    }
+
     public CafeSession markPaid() {
         if (!paid && endedAt == null) {
             throw new IllegalStateException("Cannot mark an active session as paid");
         }
         return new CafeSession(id, customerId, workstation, startedAt, endedAt, null, true, pausedSeconds,
-                consumedSeconds, calculatedPrice, connectionVatAmount, paidAt);
+                consumedSeconds, calculatedPrice, connectionVatAmount, paidAt, vatExempt, gifted,
+                debitedMinutes, manualCreditMinutes);
     }
 
     public CafeSession settle(Money price, Money vatAmount, LocalDateTime settledAt) {
+        return settle(price, vatAmount, settledAt, false);
+    }
+
+    public CafeSession settle(Money price, Money vatAmount, LocalDateTime settledAt, boolean withoutVat) {
+        return finishSettlement(price, withoutVat ? Money.of("0") : vatAmount, settledAt, withoutVat, false);
+    }
+
+    public CafeSession offer(LocalDateTime settledAt) {
+        return finishSettlement(Money.of("0"), Money.of("0"), settledAt, true, true);
+    }
+
+    private CafeSession finishSettlement(Money price, Money vatAmount, LocalDateTime settledAt,
+                                         boolean withoutVat, boolean asGift) {
         if (active() || paid) {
             throw new IllegalStateException("Only a stopped unpaid session can be settled");
         }
         return new CafeSession(id, customerId, workstation, startedAt, endedAt, null, true,
-                pausedSecondsUntil(endedAt), consumedSecondsUntil(endedAt), price, vatAmount, Objects.requireNonNull(settledAt));
+                pausedSeconds, consumedSeconds, price, vatAmount, Objects.requireNonNull(settledAt), withoutVat,
+                asGift, debitedMinutes, manualCreditMinutes);
     }
 
     public boolean active() {

@@ -114,6 +114,7 @@ Permettre la consultation, la recherche, la creation et la mise a jour des clien
 - la fiche client rappelle que les abonnements se cumulent
 - le resume du detail signale l'existence de dettes par une icone rouge de non-paiement, sans repeter toute la liste a droite
 - la fiche detaillee reutilise le meme panneau que la creation et l'edition
+- la fiche Clients affiche le commentaire enregistré juste sous le nom du client
 - depuis le detail d'une session, une troisieme colonne permet de consulter, modifier et enregistrer le commentaire de sa fiche client
 - l'enregistrement affiche une confirmation ; une erreur de chargement interdit d'ecraser silencieusement un commentaire, et une erreur de sauvegarde conserve la saisie
 

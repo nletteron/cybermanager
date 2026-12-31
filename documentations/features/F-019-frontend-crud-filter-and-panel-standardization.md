@@ -86,6 +86,7 @@ Uniformiser les ecrans CRUD frontend autour d'un meme schema d'interaction : bou
 - les zones scrollables doivent rester confinees a leur panneau pour eviter le debordement vertical du document global
 - Dans toute l'application, les confirmations et erreurs d'opération s'affichent en haut à droite de l'écran, à hauteur du titre. Cette zone fixe couvre aussi la connexion et les fenêtres ouvertes.
 - Chaque message se ferme individuellement. Un message associé à un formulaire ou à un détail est aussi retiré à la fermeture de son composant. Les confirmations sont annoncées comme des états et les erreurs comme des alertes.
+- Les fenêtres Angular peuvent être déplacées en faisant glisser leur en-tête à la souris ou au toucher. Elles restent dans l’écran et retrouvent leur position centrée à la réouverture.
 
 ## Criteres d'acceptation
 

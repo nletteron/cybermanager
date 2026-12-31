@@ -19,6 +19,7 @@ import com.cybermanager.domain.valueobjects.shared.Money;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -56,6 +57,29 @@ class StartSessionUseCaseTest {
         when(sessions.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         assertEquals("SUBSCRIBER", useCase().execute(new StartSessionCommand(customer.id().value(), null)).customerType());
         verify(customers, never()).save(any());
+    }
+
+    @Test
+    void shouldStartSessionsForTwoNewWalkInsWithTheSameNameAsAnActiveSubscriber() {
+        var subscriber = Customer.createWalkIn("Jean").addSubscriptionMinutes(90);
+        var activeSessions = new ArrayList<>(List.of(CafeSession.start(subscriber.id(), "SESSION", LocalDateTime.now())));
+        when(customers.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(sessions.findAll()).thenReturn(activeSessions);
+        when(sessions.save(any())).thenAnswer(invocation -> {
+            CafeSession session = invocation.getArgument(0);
+            activeSessions.add(session);
+            return session;
+        });
+        when(pricing.getCurrentRule()).thenReturn(new ConnectionPricingRule(List.of(new ConnectionPricingTier(30, Money.of("1")))));
+        var useCase = useCase();
+
+        var firstWalkIn = useCase.execute(new StartSessionCommand(null, "Jean"));
+        var secondWalkIn = useCase.execute(new StartSessionCommand(null, "Jean"));
+
+        assertEquals(List.of("Jean", "Jean"), List.of(firstWalkIn.customerName(), secondWalkIn.customerName()));
+        assertEquals(List.of("WALK_IN", "WALK_IN"), List.of(firstWalkIn.customerType(), secondWalkIn.customerType()));
+        assertEquals(3, activeSessions.stream().map(CafeSession::customerId).distinct().count());
+        verify(customers, never()).findById(any());
     }
 
     @Test

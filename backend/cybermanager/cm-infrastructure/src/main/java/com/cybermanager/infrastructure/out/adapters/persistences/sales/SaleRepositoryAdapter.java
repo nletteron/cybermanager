@@ -6,6 +6,7 @@ import com.cybermanager.domain.valueobjects.customer.CustomerId;
 import com.cybermanager.domain.valueobjects.sales.SaleId;
 import com.cybermanager.domain.valueobjects.sales.SaleLine;
 import com.cybermanager.domain.valueobjects.sales.SaleType;
+import com.cybermanager.domain.valueobjects.session.SessionId;
 import com.cybermanager.domain.valueobjects.shared.Money;
 import com.cybermanager.infrastructure.out.adapters.persistences.repositories.sales.SaleJpaRepository;
 import com.cybermanager.infrastructure.out.entities.sales.SaleJpaEntity;
@@ -31,6 +32,7 @@ public class SaleRepositoryAdapter implements SaleRepository {
         entity.id = sale.id().value();
         entity.customerId = sale.customerId().value();
         entity.sessionId = sale.sessionId();
+        entity.vatExemptSessionId = sale.vatExemptSessionId();
         entity.type = sale.type().name();
         entity.soldAt = sale.soldAt();
         entity.totalAmount = sale.totalAmount().amount();
@@ -39,6 +41,13 @@ public class SaleRepositoryAdapter implements SaleRepository {
                 .toList();
 
         return toDomain(repository.save(entity));
+    }
+
+    @Override
+    public void excludeFromVat(List<SaleId> sales, SessionId settlementSession) {
+        if (!sales.isEmpty()) {
+            repository.excludeFromVat(sales.stream().map(SaleId::value).toList(), settlementSession.value());
+        }
     }
 
     private SaleLineJpaEntity toEntity(SaleLine line, SaleJpaEntity sale) {
@@ -55,7 +64,7 @@ public class SaleRepositoryAdapter implements SaleRepository {
 
     @Override
     public Optional<Sale> findById(SaleId saleId) {
-        return repository.findById(saleId.value()).map(this::toDomain);
+        return repository.findNonGiftedById(saleId.value()).map(this::toDomain);
     }
 
     @Override
@@ -79,6 +88,12 @@ public class SaleRepositoryAdapter implements SaleRepository {
     }
 
     @Override
+    public Optional<Sale> findLatestSubscription(CustomerId customerId) {
+        return repository.findFirstByCustomerIdAndTypeOrderBySoldAtDesc(customerId.value(), SaleType.SUBSCRIPTION.name())
+                .map(this::toDomain);
+    }
+
+    @Override
     public List<Sale> findByCustomerIds(List<CustomerId> customerIds) {
         return repository.findByCustomerIdInOrderBySoldAtDesc(customerIds.stream().map(CustomerId::value).toList()).stream().map(this::toDomain).toList();
     }
@@ -91,7 +106,8 @@ public class SaleRepositoryAdapter implements SaleRepository {
                 SaleType.valueOf(entity.type),
                 entity.soldAt,
                 entity.lines.stream().map(this::toDomainLine).toList(),
-                new Money(entity.totalAmount)
+                new Money(entity.totalAmount),
+                entity.vatExemptSessionId
         );
     }
 

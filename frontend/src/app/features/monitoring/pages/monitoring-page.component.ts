@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import type { Subscription } from 'rxjs';
 
 import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
@@ -11,7 +12,7 @@ import { MonitoringApiService } from '../services/monitoring-api.service';
 
 @Component({
   selector: 'app-monitoring-page',
-  imports: [CommonModule, FormsModule, ResultMessageDirective],
+  imports: [CommonModule, FormsModule, RouterLink, ResultMessageDirective],
   templateUrl: './monitoring-page.component.html',
   styleUrl: './monitoring-page.component.css',
 })
@@ -36,6 +37,9 @@ export class MonitoringPageComponent {
   readonly customersReady = signal(false);
   readonly customers = signal<DayCustomer[]>([]);
   readonly detail = signal<MonitoringCustomerDetail | null>(null);
+  readonly showCollectedDetail = signal(false);
+  readonly loadingCollections = signal(false);
+  readonly collectionsError = signal('');
   readonly showVatDetail = signal(false);
   readonly draggingVat = signal(false);
   readonly vatActivity = signal<VatActivity[] | null>(null);
@@ -50,6 +54,7 @@ export class MonitoringPageComponent {
   readonly currentPage = signal(1);
   readonly pageSize = signal(10);
   readonly showFullHistory = signal(false);
+  readonly detailPanelOpen = computed(() => !!this.detail() || this.showVatDetail() || this.showCollectedDetail());
   readonly currentSalesPage = signal(1);
   readonly currentSessionsPage = signal(1);
   readonly stateOptions = computed(() => {
@@ -76,7 +81,17 @@ export class MonitoringPageComponent {
     const start = (this.currentPage() - 1) * this.pageSize();
     return this.filteredCustomers().slice(start, start + this.pageSize());
   });
-  readonly totalCollected = computed(() => this.filteredCustomers().reduce((sum, item) => sum + item.collectedTotal, 0));
+  readonly totalCollected = computed(() => this.filteredCustomers().reduce((cents, item) => cents + Math.round(item.collectedTotal * 100), 0) / 100);
+  readonly filteredCollections = computed(() => this.filteredCustomers()
+    .flatMap((customer) => customer.collections.map((sale) => ({ ...sale, customerName: customer.name })))
+    .sort((left, right) => right.soldAt.localeCompare(left.soldAt) || left.saleId.localeCompare(right.saleId)));
+  readonly collectionAmounts = computed(() => {
+    const sums = this.filteredCollections().reduce((totals, sale) => ({
+      sales: totals.sales + Math.round(sale.saleAmount * 100),
+      debts: totals.debts + Math.round(sale.openDebtAmount * 100),
+    }), { sales: 0, debts: 0 });
+    return { sales: sums.sales / 100, debts: sums.debts / 100 };
+  });
   readonly totalDebtCreated = computed(() => this.filteredCustomers().reduce((sum, item) => sum + item.debtTotal, 0));
   readonly totalVat = computed(() => this.filteredCustomers().reduce((cents, item) => cents + Math.round(item.vatTotal * 100), 0) / 100);
   readonly missingVatCount = computed(() => this.filteredCustomers().reduce((sum, item) => sum + item.missingVatCount, 0));
@@ -137,10 +152,30 @@ export class MonitoringPageComponent {
   closeDetail(): void {
     this.detailRequest?.unsubscribe();
     this.detail.set(null);
+    this.showCollectedDetail.set(false);
+    this.loadingCollections.set(false);
+    this.collectionsError.set('');
     this.showVatDetail.set(false);
     this.vatActivity.set(null);
     this.vatError.set('');
     this.showFullHistory.set(false);
+  }
+
+  openCollectedDetail(): void {
+    this.closeDetail();
+    this.showCollectedDetail.set(true);
+    this.loadingCollections.set(true);
+    this.detailRequest = this.api.customers(this.appliedPeriod(), true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (value) => {
+        this.customers.set(value);
+        this.currentPage.update((page) => Math.min(page, this.totalPages()));
+        this.loadingCollections.set(false);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.loadingCollections.set(false);
+        this.collectionsError.set(this.resolveHttpError(error, 'Chargement du détail des encaissements impossible'));
+      },
+    });
   }
 
   openVatDetail(): void {
@@ -166,7 +201,7 @@ export class MonitoringPageComponent {
     const applied = this.appliedPeriod();
     if (!this.periodError() && (startDate !== applied.startDate || endDate !== applied.endDate || !this.customersReady())) {
       this.appliedPeriod.set({ startDate, endDate });
-      this.loadCustomers();
+      this.loadCustomers(this.showCollectedDetail());
     }
   }
 
@@ -272,16 +307,17 @@ export class MonitoringPageComponent {
     return state === 'TERMINEE' ? 'inline-state paid-chip' : 'inline-state active-chip';
   }
 
-  private loadCustomers(): void {
+  private loadCustomers(keepCollectedDetail = false): void {
     this.customersRequest?.unsubscribe();
     this.closeDetail();
+    this.showCollectedDetail.set(keepCollectedDetail);
     this.endCustomerDrag();
     this.draggingVat.set(false);
     this.currentPage.set(1);
     this.customersReady.set(false);
     this.loadingCustomers.set(true);
     this.error.set('');
-    this.customersRequest = this.api.customers(this.appliedPeriod()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.customersRequest = this.api.customers(this.appliedPeriod(), keepCollectedDetail).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (value) => {
         this.customers.set(value);
         this.loadingCustomers.set(false);

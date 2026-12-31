@@ -15,6 +15,7 @@ Permettre au personnel de consulter les achats et leur TVA via **Fonctions > TVA
 
 - La TVA est calculée sur le montant total de la ligne avec `montant × taux / 100`, puis arrondie au centime. Un achat de 10 € à 20 % produit 2 € de TVA. Les [paliers de connexion](F-011-connection-time-pricing.md) sont regroupés par taux avant l'arrondi.
 - Les nouveaux montants sont enregistrés au moment de la vente ou du règlement de la session. Le rapport utilise cette valeur même après un changement de taux dans le catalogue ou la grille.
+- Un règlement marqué « Pas de TVA » exclut le temps facturé et les achats compris dans ce règlement du rapport, de son PDF et du calcul TVA du Dashboard. Le choix couvre aussi les abonnements ajoutés pendant le paiement. Ces opérations restent dans l’historique des ventes et des sessions.
 - Pour un achat historique sans TVA enregistrée selon cette formule, le rapport applique un taux actuel déterminable au montant d'origine et indique **Taux actuel**. Les produits et offres sont rapprochés par leur libellé enregistré. Le taux doit être unique parmi les correspondances. Pour le temps de connexion, un taux commun à tous les paliers suffit. Si les taux actuels diffèrent, le calcul exige que la durée soit connue et que le prix de la grille actuelle corresponde au prix d'origine.
 - Si la TVA ne peut pas être déterminée, la ligne reste visible avec **Non renseignée**. Elle entre dans le compteur des lignes sans TVA. Une TVA enregistrée à 0 € est une valeur renseignée et ne fait pas augmenter ce compteur.
 - La date d'achat du temps facturé à une session est la date de règlement ou de transfert en dette à la clôture. Les sessions réglées d'avant l'enregistrement de cette date utilisent leur date de fin.
@@ -38,6 +39,7 @@ Permettre au personnel de consulter les achats et leur TVA via **Fonctions > TVA
 ## Persistance
 
 - Les migrations Flyway `V9` à `V11` ajoutent les index de période, les taux des offres et paliers, la date de règlement des sessions et les colonnes de TVA. Les valeurs `purchase_vat_amount` et `connection_purchase_vat_amount` de `V11` portent la TVA sur le montant d'achat. `V11` conserve les anciennes colonnes de `V10` et ne remplit pas rétroactivement les nouvelles colonnes.
+- La migration `V12` enregistre le choix de la session et identifie les ventes concernées par le règlement. L’exclusion précède toute reconstitution de TVA historique.
 
 ## Critères d'acceptation
 

@@ -8,7 +8,13 @@ public record PaySessionAndCreateInvoiceCommand(
         UUID sessionId,
         BigDecimal amountPaid,
         List<UUID> subscriptionOfferIds,
-        boolean createSubscriptionDebt
+        boolean createSubscriptionDebt,
+        boolean withoutVat
 ) {
+
+    public PaySessionAndCreateInvoiceCommand(UUID sessionId, BigDecimal amountPaid, List<UUID> subscriptionOfferIds,
+                                             boolean createSubscriptionDebt) {
+        this(sessionId, amountPaid, subscriptionOfferIds, createSubscriptionDebt, false);
+    }
 
 }

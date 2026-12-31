@@ -66,18 +66,31 @@ foreach ($service in $services) {
     Set-Item -Path "Env:CM_${service}_IMAGE" -Value $image.reference
 }
 
+$compose = @('compose', '--project-directory', $PSScriptRoot,
+    '--file', (Join-Path $PSScriptRoot 'docker-compose.yml'))
 $envFile = Join-Path $PSScriptRoot 'configurations/.env'
 if (!(Test-Path -LiteralPath $envFile -PathType Leaf)) {
     if ($Action -ne 'start') {
         throw 'Lance demarrer.cmd une premiere fois pour initialiser la configuration.'
     }
-    $settings = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'configurations/.env.example')
+    $envTemplate = Join-Path $PSScriptRoot 'configurations/.env.example'
+    $config = (Invoke-Docker ($compose + @('--env-file', $envTemplate, 'config', '--format', 'json')) |
+        Out-String) | ConvertFrom-Json
+    $volumeName = $config.volumes.'cybermanager-postgres-data'.name
+    $namedVolumes = Invoke-Docker @('volume', 'ls', '--quiet', '--filter', "name=$volumeName")
+    $projectVolumes = Invoke-Docker @('volume', 'ls', '--quiet',
+        '--filter', "label=com.docker.compose.project=$($config.name)",
+        '--filter', 'label=com.docker.compose.volume=cybermanager-postgres-data')
+    if (($namedVolumes -contains $volumeName) -or $projectVolumes) {
+        throw 'Un volume PostgreSQL existe deja. Remets le fichier configurations/.env de cette installation pour reprendre ses donnees.'
+    }
+
+    $settings = Get-Content -Raw -LiteralPath $envTemplate
     $settings = $settings.Replace('__CM_DB_PASSWORD__', (New-Secret)).Replace('__CM_JWT_SECRET__', (New-Secret))
     [System.IO.File]::WriteAllText($envFile, $settings)
 }
 
-$compose = @('compose', '--project-directory', $PSScriptRoot, '--env-file', $envFile,
-    '--file', (Join-Path $PSScriptRoot 'docker-compose.yml'))
+$compose += @('--env-file', $envFile)
 switch ($Action) {
     'stop' {
         Invoke-Docker ($compose + @('stop'))

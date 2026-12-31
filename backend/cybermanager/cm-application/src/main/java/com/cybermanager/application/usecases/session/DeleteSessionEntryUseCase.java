@@ -46,11 +46,11 @@ public class DeleteSessionEntryUseCase {
     }
 
     public void execute(DeleteSessionEntryCommand command) {
-        var session = sessionRepository.findById(new SessionId(command.sessionId()))
+        var session = sessionRepository.findByIdForUpdate(new SessionId(command.sessionId()))
                 .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.SESSION_NOT_FOUND, "Session not found"));
         Sale sale = null;
         if (command.debtId() != null) {
-            var debt = debtRepository.findById(new DebtId(command.debtId()))
+            var debt = debtRepository.findByIdForUpdate(new DebtId(command.debtId()))
                     .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.DEBT_NOT_FOUND, "Debt not found"));
             validateCustomer(session.customerId(), debt.customerId());
             if (debt.status() != DebtStatus.OPEN) {

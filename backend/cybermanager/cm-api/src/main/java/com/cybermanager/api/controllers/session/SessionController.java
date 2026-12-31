@@ -5,6 +5,7 @@ import com.cybermanager.api.mappers.session.SessionApiMapper;
 import com.cybermanager.application.usecases.session.*;
 import com.cybermanager.application.views.session.SessionView;
 import com.cybermanager.domain.commands.session.DeleteSessionEntryCommand;
+import com.cybermanager.domain.commands.session.GiftSessionEntryCommand;
 import com.cybermanager.domain.queries.session.SearchSessionsOfDayQuery;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -30,6 +31,8 @@ public class SessionController {
     private final RestartSessionsDayUseCase restartSessionsDayUseCase;
     private final SessionApiMapper sessionApiMapper;
     private final DeleteSessionEntryUseCase deleteSessionEntryUseCase;
+    private final GiftSessionEntryUseCase giftSessionEntryUseCase;
+    private final AdjustSessionTimeUseCase adjustSessionTimeUseCase;
 
     public SessionController(
             SearchSessionsOfDayUseCase searchSessionsOfDayUseCase,
@@ -42,7 +45,9 @@ public class SessionController {
             ResumeSessionUseCase resumeSessionUseCase,
             RestartSessionsDayUseCase restartSessionsDayUseCase,
             SessionApiMapper sessionApiMapper,
-            DeleteSessionEntryUseCase deleteSessionEntryUseCase
+            DeleteSessionEntryUseCase deleteSessionEntryUseCase,
+            GiftSessionEntryUseCase giftSessionEntryUseCase,
+            AdjustSessionTimeUseCase adjustSessionTimeUseCase
     ) {
         this.searchSessionsOfDayUseCase = searchSessionsOfDayUseCase;
         this.getCurrentSessionsUseCase = getCurrentSessionsUseCase;
@@ -55,6 +60,8 @@ public class SessionController {
         this.restartSessionsDayUseCase = restartSessionsDayUseCase;
         this.sessionApiMapper = sessionApiMapper;
         this.deleteSessionEntryUseCase = deleteSessionEntryUseCase;
+        this.giftSessionEntryUseCase = giftSessionEntryUseCase;
+        this.adjustSessionTimeUseCase = adjustSessionTimeUseCase;
     }
 
     @DeleteMapping("/{id}/purchases/{saleId}")
@@ -66,6 +73,18 @@ public class SessionController {
     @DeleteMapping("/{id}/debts/{debtId}")
     public ResponseEntity<Void> deleteDebt(@PathVariable("id") UUID id, @PathVariable("debtId") UUID debtId) {
         deleteSessionEntryUseCase.execute(new DeleteSessionEntryCommand(id, null, debtId));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/purchases/{saleId}/gift")
+    public ResponseEntity<Void> giftPurchase(@PathVariable("id") UUID id, @PathVariable("saleId") UUID saleId) {
+        giftSessionEntryUseCase.execute(new GiftSessionEntryCommand(id, saleId, null));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/debts/{debtId}/gift")
+    public ResponseEntity<Void> giftDebt(@PathVariable("id") UUID id, @PathVariable("debtId") UUID debtId) {
+        giftSessionEntryUseCase.execute(new GiftSessionEntryCommand(id, null, debtId));
         return ResponseEntity.noContent().build();
     }
 
@@ -90,9 +109,19 @@ public class SessionController {
         return ResponseEntity.ok(toResponse(stopSessionUseCase.execute(sessionApiMapper.toStopSessionCommand(id))));
     }
 
+    @PatchMapping("/{id}/time")
+    public ResponseEntity<SessionResponse> adjustTime(@PathVariable("id") UUID id, @RequestBody AdjustSessionTimeRequest request) {
+        return ResponseEntity.ok(toResponse(adjustSessionTimeUseCase.execute(sessionApiMapper.toAdjustSessionTimeCommand(id, request))));
+    }
+
     @PostMapping("/{id}/pay")
     public ResponseEntity<SessionResponse> pay(@PathVariable("id") UUID id, @RequestBody(required = false) PaySessionRequest request) {
         return ResponseEntity.ok(toResponse(paySessionUseCase.execute(sessionApiMapper.toPaySessionCommand(id, request))));
+    }
+
+    @PostMapping("/{id}/gift")
+    public ResponseEntity<SessionResponse> gift(@PathVariable("id") UUID id, @RequestBody(required = false) GiftSessionRequest request) {
+        return ResponseEntity.ok(toResponse(paySessionUseCase.execute(sessionApiMapper.toGiftSessionCommand(id, request))));
     }
 
     @PostMapping("/{id}/pay-with-invoice")
@@ -140,7 +169,9 @@ public class SessionController {
                 view.purchasesAmount(),
                 view.openDebtAmount(),
                 view.totalAmountDue(),
-                view.totalPaidAmount()
+                view.totalPaidAmount(),
+                view.manualCreditMinutes(),
+                view.billableMinutes()
         );
     }
 

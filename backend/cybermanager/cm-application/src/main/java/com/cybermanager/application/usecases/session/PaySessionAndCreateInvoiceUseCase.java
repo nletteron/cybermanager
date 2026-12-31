@@ -1,5 +1,6 @@
 package com.cybermanager.application.usecases.session;
 
+import com.cybermanager.application.services.session.AdjustedSessionTime;
 import com.cybermanager.application.services.sales.InvoiceNumberGenerator;
 import com.cybermanager.application.services.sales.InvoicePdfRenderer;
 import com.cybermanager.application.services.shared.BusinessException;
@@ -79,8 +80,10 @@ public class PaySessionAndCreateInvoiceUseCase {
     }
 
     public InvoicePdfView execute(PaySessionAndCreateInvoiceCommand command) {
-        LOGGER.info("Paying stopped session with invoice sessionId={} amountPaid={}", command.sessionId(), command.amountPaid());
-        var result = settleSession(command.sessionId(), command.amountPaid(), command.subscriptionOfferIds(), command.createSubscriptionDebt());
+        LOGGER.info("Paying stopped session with invoice sessionId={} amountPaid={} withoutVat={}",
+                command.sessionId(), command.amountPaid(), command.withoutVat());
+        var result = settleSession(command.sessionId(), command.amountPaid(), command.subscriptionOfferIds(),
+                command.createSubscriptionDebt(), command.withoutVat());
         Invoice invoice = createInvoiceForPaidSession(result);
         return new InvoicePdfView(
                 invoice.id(),
@@ -97,7 +100,8 @@ public class PaySessionAndCreateInvoiceUseCase {
                 : "Session du " + DateTimeLabelFormatter.format(startedAt);
     }
 
-    private Customer applyPaymentSubscriptionOffers(CafeSession session, Customer customer, List<java.util.UUID> subscriptionOfferIds, boolean createSubscriptionDebt) {
+    private Customer applyPaymentSubscriptionOffers(CafeSession session, Customer customer, List<java.util.UUID> subscriptionOfferIds,
+                                                    boolean createSubscriptionDebt, boolean withoutVat) {
         Customer updatedCustomer = customer;
 
         if (subscriptionOfferIds != null && !subscriptionOfferIds.isEmpty() && subscriptionOfferRepository == null) {
@@ -109,14 +113,16 @@ public class PaySessionAndCreateInvoiceUseCase {
                 var offer = subscriptionOfferRepository.findById(new SubscriptionOfferId(subscriptionOfferId))
                         .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.SUBSCRIPTION_OFFER_NOT_FOUND, "Subscription offer not found"));
                 updatedCustomer = customerRepository.save(updatedCustomer.addSubscriptionMinutes(offer.includedMinutes()));
-                var offerSale = saleRepository.save(Sale.create(
+                var sale = Sale.create(
                         updatedCustomer.id(),
                         session.id().value(),
                         SaleType.SUBSCRIPTION,
                         LocalDateTime.now(),
-                        List.of(SaleLine.withVatRate(offer.name(), 1, offer.price(), offer.price(), offer.vatRate())),
+                        List.of(SaleLine.withVatRate(offer.name(), 1, offer.price(), offer.price(),
+                                withoutVat ? BigDecimal.ZERO : offer.vatRate())),
                         offer.price()
-                ));
+                );
+                var offerSale = saleRepository.save(withoutVat ? sale.excludeFromVat(session.id().value()) : sale);
                 if (createSubscriptionDebt) {
                     debtRepository.save(DebtRecord.createForSale(
                             updatedCustomer.id(),
@@ -146,12 +152,16 @@ public class PaySessionAndCreateInvoiceUseCase {
         LocalDateTime referenceTime = session.endedAt() == null ? LocalDateTime.now() : session.endedAt();
         int consumedMinutes = session.endedAt() == null ? session.consumedMinutesUntil(referenceTime) : Math.max(0, (session.consumedSeconds() + 59) / 60);
         var connectionPrice = new ConnectionPrice(session.calculatedPrice(), session.connectionVatAmount());
-        if (customer.type() == CustomerType.WALK_IN) {
+        if (session.manualCreditMinutes() != null) {
+            connectionPrice = AdjustedSessionTime.quote(session, customer, connectionPricingRepository);
+        } else if (customer.type() == CustomerType.WALK_IN) {
             if (session.endedAt() == null) {
                 connectionPrice = connectionPricingRepository.getCurrentRule().quoteForMinutes(consumedMinutes);
             }
         } else {
-            int overtimeMinutes = Math.max(0, consumedMinutes - customer.remainingMinutes());
+            int overtimeMinutes = session.active()
+                    ? Math.max(0, consumedMinutes - customer.remainingMinutes())
+                    : session.billableMinutes(customer.remainingMinutes());
             var recomputedPrice = overtimeMinutes > 0
                     ? connectionPricingRepository.getCurrentRule().quoteForMinutes(overtimeMinutes)
                     : new ConnectionPrice(Money.of("0"), Money.of("0"));
@@ -174,9 +184,11 @@ public class PaySessionAndCreateInvoiceUseCase {
         Money openDebtAmount = allOpenDebts.stream()
                 .map(DebtRecord::amount)
                 .reduce(Money.of("0"), Money::add);
-        BigDecimal payablePurchasesAmount = salesOfSession.stream()
+        var payableSales = salesOfSession.stream()
                 .filter(sale -> allOpenDebts.stream().noneMatch(debt ->
                         debt.isForSale(sale.id())))
+                .toList();
+        BigDecimal payablePurchasesAmount = payableSales.stream()
                 .map(sale -> sale.totalAmount().amount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal dueConnectionAmount = session.paid() ? BigDecimal.ZERO : connectionAmount.amount();
@@ -188,12 +200,14 @@ public class PaySessionAndCreateInvoiceUseCase {
                 payablePurchasesAmount,
                 new Money(dueConnectionAmount.add(payablePurchasesAmount)),
                 new Money(payablePurchasesAmount.add(paidConnectionAmount)),
-                connectionPrice.vatAmount()
+                connectionPrice.vatAmount(),
+                payableSales
         );
     }
 
-    private PaidSessionResult settleSession(java.util.UUID sessionId, BigDecimal amountPaid, List<java.util.UUID> subscriptionOfferIds, boolean createSubscriptionDebt) {
-        var session = sessionRepository.findById(new SessionId(sessionId))
+    private PaidSessionResult settleSession(java.util.UUID sessionId, BigDecimal amountPaid, List<java.util.UUID> subscriptionOfferIds,
+                                            boolean createSubscriptionDebt, boolean withoutVat) {
+        var session = sessionRepository.findByIdForUpdate(new SessionId(sessionId))
                 .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.SESSION_NOT_FOUND, "Session not found"));
         if (session.endedAt() == null) {
             LOGGER.warn("Pay rejected because session is still active sessionId={}", sessionId);
@@ -206,7 +220,7 @@ public class PaySessionAndCreateInvoiceUseCase {
         var customer = customerRepository.findById(session.customerId())
                 .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.CUSTOMER_NOT_FOUND, "Customer not found"));
 
-        customer = applyPaymentSubscriptionOffers(session, customer, subscriptionOfferIds, createSubscriptionDebt);
+        customer = applyPaymentSubscriptionOffers(session, customer, subscriptionOfferIds, createSubscriptionDebt, withoutVat);
 
         SessionFinancialSnapshot snapshot = computeFinancialSnapshot(session, customer);
         customer = deductRetroactiveSubscriptionMinutes(session, customer, subscriptionOfferIds);
@@ -224,16 +238,23 @@ public class PaySessionAndCreateInvoiceUseCase {
             LOGGER.info("Remaining session amount moved to debt sessionId={} customerId={} remainingAmount={}", session.id().value(), customer.id().value(), remainingAmount);
         }
 
-        var paidSession = sessionRepository.save(session.settle(snapshot.connectionAmount(), snapshot.connectionVatAmount(), LocalDateTime.now()));
+        if (withoutVat) {
+            saleRepository.excludeFromVat(snapshot.payableSales().stream().map(Sale::id).toList(), session.id());
+        }
+        var paidSession = sessionRepository.save(session.settle(snapshot.connectionAmount(), snapshot.connectionVatAmount(), LocalDateTime.now(), withoutVat));
         LOGGER.info("Session marked as paid sessionId={} customerId={} expectedAmount={} paidAmount={}", paidSession.id().value(), customer.id().value(), expected, paid);
         return new PaidSessionResult(customer, paidSession, snapshot);
     }
 
     private Customer deductRetroactiveSubscriptionMinutes(CafeSession session, Customer customer, List<java.util.UUID> subscriptionOfferIds) {
         Customer updatedCustomer = customer;
-        if (customer.type() == CustomerType.SUBSCRIBER && subscriptionOfferIds != null && !subscriptionOfferIds.isEmpty()) {
-            int consumedMinutes = Math.max(0, (session.consumedSeconds() + 59) / 60);
-            updatedCustomer = customer.deductMinutes(consumedMinutes);
+        if (session.manualCreditMinutes() != null) {
+            updatedCustomer = AdjustedSessionTime.settleCredit(session, customer);
+            if (!updatedCustomer.equals(customer)) {
+                customerRepository.save(updatedCustomer);
+            }
+        } else if (customer.type() == CustomerType.SUBSCRIBER && subscriptionOfferIds != null && !subscriptionOfferIds.isEmpty()) {
+            updatedCustomer = customer.deductMinutes(session.billableMinutes(0));
             customerRepository.save(updatedCustomer);
         }
         return updatedCustomer;
@@ -250,7 +271,7 @@ public class PaySessionAndCreateInvoiceUseCase {
             ));
         }
 
-        for (Sale sale : payableSalesOfSession(result.session(), result.customer())) {
+        for (Sale sale : result.snapshot().payableSales()) {
             for (SaleLine line : sale.lines()) {
                 lines.add(new InvoiceLine(line.label(), line.quantity(), line.unitPrice(), line.totalPrice()));
             }
@@ -272,17 +293,6 @@ public class PaySessionAndCreateInvoiceUseCase {
                 total,
                 lines
         ));
-    }
-
-    private List<Sale> payableSalesOfSession(CafeSession session, Customer customer) {
-        var sales = salesOfSession(session, customer);
-        var openDebts = debtRepository.findByCustomerId(customer.id()).stream()
-                .filter(debt -> debt.status() == DebtStatus.OPEN)
-                .toList();
-        return sales.stream()
-                .filter(sale -> openDebts.stream().noneMatch(debt ->
-                        debt.isForSale(sale.id())))
-                .toList();
     }
 
     private List<Sale> salesOfSession(CafeSession session, Customer customer) {

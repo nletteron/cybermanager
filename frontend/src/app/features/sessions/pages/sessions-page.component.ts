@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { catchError, debounceTime, distinctUntilChanged, finalize, forkJoin, interval, map, of, switchMap, timer } from 'rxjs';
 
+import { DraggableModalDirective } from '../../../shared/directives/draggable-modal.directive';
 import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
 import type { Customer, CustomerDetails, CustomerPurchase } from '../../customers/models/customer.models';
 import { CustomersApiService } from '../../customers/services/customers-api.service';
@@ -15,7 +16,7 @@ import type { SubscriptionOffer } from '../../subscriptions/models/subscription-
 import { SubscriptionOffersApiService } from '../../subscriptions/services/subscription-offers-api.service';
 import { SalesApiService } from '../../sales/services/sales-api.service';
 import { AppLoggerService } from '../../../core/services/app-logger.service';
-import type { CafeSession } from '../models/session.models';
+import type { CafeSession, SessionTimeAdjustment, SessionTimeEdit } from '../models/session.models';
 import type { SessionSortColumn, SessionState, SessionTableSort } from '../models/session-table.models';
 import { SessionStateFilterComponent } from '../components/session-state-filter.component';
 import type { SessionDetailEntry, SessionDetailRow } from '../models/session-detail-entry.models';
@@ -28,7 +29,7 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
 
 @Component({
   selector: 'app-sessions-page',
-  imports: [CommonModule, ReactiveFormsModule, SessionStateFilterComponent, CustomerCommentComponent, ResultMessageDirective],
+  imports: [CommonModule, ReactiveFormsModule, SessionStateFilterComponent, CustomerCommentComponent, DraggableModalDirective, ResultMessageDirective],
   template: `
     <section class="page">
       <header class="hero">
@@ -43,6 +44,13 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
 
       <ng-container [appResultMessage]="error()" />
       <ng-container [appResultMessage]="notice()" resultKind="success" />
+      <ng-template #giftIcon>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M5 11v9h14v-9M12 7v13" />
+          <rect x="3" y="7" width="18" height="4" rx="1" />
+          <path d="M12 7H8.5a2.5 2.5 0 1 1 2.4-3.2L12 7Zm0 0h3.5a2.5 2.5 0 1 0-2.4-3.2L12 7Z" />
+        </svg>
+      </ng-template>
 
       <div class="session-layout">
         <div class="panel session-controls">
@@ -63,7 +71,9 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
               <span class="meta">{{ customerTypeLabel(customer.type) }}<span *ngIf="customer.type === 'SUBSCRIBER'"> · {{ customer.remainingMinutes }} min disponibles</span></span>
               <button type="button" class="text-action" (click)="clearCustomerSelection()">Effacer la sélection</button>
             </div>
-            <button type="submit" [disabled]="searchingCustomers() || startingSession() || !!customerSearchError()">{{ startingSession() ? 'Démarrage…' : 'Démarrer la session' }}</button>
+            <button type="submit" [disabled]="searchingCustomers() || startingSession() || !!customerSearchError()">
+              {{ startingSession() ? 'Démarrage…' : 'Démarrer une session' }}
+            </button>
           </form>
 
           <div class="session-filters">
@@ -149,11 +159,23 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
                       <td class="center-cell"><span [class]="customerTypeChipClass(item.customerType)">{{ customerTypeLabel(item.customerType) }}</span></td>
                       <td class="center-cell"><span class="inline-state" [class.paused-chip]="sessionState(item) === 'Pause'" [class.active-chip]="sessionState(item) === 'En cours'" [class.pending-chip]="sessionState(item) === 'A payer'" [class.paid-chip]="sessionState(item) === 'Terminee'">{{ sessionState(item) }}</span></td>
                       <td class="center-cell">
-                        <span *ngIf="item.customerType === 'SUBSCRIBER'; else noCredit">{{ formatRemaining(item) }}</span>
-                        <ng-template #noCredit><span class="empty-chip">Aucun</span></ng-template>
+                        <button *ngIf="canPay(item); else readOnlyCredit" type="button" class="ghost text-action"
+                          aria-label="Modifier le crédit" title="Modifier le solde de crédit" (click)="openTimeEdit(item, 'credit', $event)">
+                          {{ item.customerType === 'SUBSCRIBER' ? formatCreditBalance(item) : 'Aucun' }}
+                        </button>
+                        <ng-template #readOnlyCredit>
+                          <span *ngIf="item.customerType === 'SUBSCRIBER'; else noCredit">{{ formatRemaining(item) }}</span>
+                          <ng-template #noCredit><span class="empty-chip">Aucun</span></ng-template>
+                        </ng-template>
                       </td>
                       <td class="center-cell" [class.pending-amount]="isAwaitingPayment(item)">{{ item.totalAmountDue | number:'1.2-2' }} EUR</td>
-                      <td class="center-cell">{{ formatElapsed(item) }}</td>
+                      <td class="center-cell">
+                        <button *ngIf="canPay(item); else readOnlyConsumed" type="button" class="ghost text-action"
+                          aria-label="Modifier le temps consommé" title="Modifier le temps consommé" (click)="openTimeEdit(item, 'consumed', $event)">
+                          {{ formatElapsed(item) }}
+                        </button>
+                        <ng-template #readOnlyConsumed>{{ formatElapsed(item) }}</ng-template>
+                      </td>
                       <td class="center-cell">{{ item.startedAt | date:'dd/MM/yyyy HH:mm' }}</td>
                       <td class="action-cell"><button type="button" class="ghost session-action" *ngIf="canPauseOrResume(item)" (click)="togglePause(item)">{{ item.paused ? 'Reprendre' : 'Pause' }}</button></td>
                       <td class="action-cell"><button type="button" class="session-action" *ngIf="canStop(item)" (click)="stopSession(item)">Arreter</button></td>
@@ -197,8 +219,11 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
                                   <span class="entry-amount">{{ entry.amount | number:'1.2-2' }} EUR</span>
                                   <span class="entry-actions-cell" *ngIf="entry.entries.length === 1; else groupedEntryActions">
                                     <label class="entry-check" title="Cocher pour mettre en dette ou regler la dette">
-                                      <input type="checkbox" [checked]="entry.openDebt" (change)="toggleEntryDebt(item, entry, $event)" />
+                                      <input type="checkbox" [checked]="entry.openDebt" [disabled]="pendingEntryIds().has(entry.id)" (change)="toggleEntryDebt(item, entry, $event)" />
                                     </label>
+                                    <button type="button" class="secondary gift-action" (click)="giftEntry(item, entry)" [disabled]="pendingEntryIds().has(entry.id)" [attr.aria-label]="'Offrir : ' + entry.label" title="Offrir cette ligne">
+                                      <ng-container *ngTemplateOutlet="giftIcon" />
+                                    </button>
                                     <button type="button" class="ghost compact-remove icon-remove" (click)="deleteEntry(item, entry)" [disabled]="pendingEntryIds().has(entry.id)" [attr.aria-label]="'Supprimer : ' + entry.label" title="Supprimer cette ligne">-</button>
                                   </span>
                                   <ng-template #groupedEntryActions>
@@ -232,9 +257,37 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
         </article>
       </div>
 
+      <div class="modal-backdrop" *ngIf="timeEdit() as edit" (click)="closeTimeEdit()">
+        <form class="confirm-modal stack" appDraggableModal role="dialog" aria-modal="true" aria-labelledby="session-time-title"
+          [formGroup]="timeEditForm" (ngSubmit)="saveTimeEdit()" (click)="$event.stopPropagation()" (keydown.escape)="closeTimeEdit()">
+          <div class="section-head" data-modal-drag-handle>
+            <div>
+              <h3 id="session-time-title">{{ edit.field === 'credit' ? 'Modifier le solde de crédit' : 'Modifier le temps consommé' }}</h3>
+              <p class="meta">{{ edit.session.customerName }}</p>
+            </div>
+          </div>
+          <p *ngIf="edit.field === 'credit' && edit.session.customerType === 'WALK_IN'" class="muted">
+            Un solde positif donne à ce client un crédit d’abonnement.
+          </p>
+          <label class="field">
+            <span>{{ edit.field === 'credit' ? 'Nouveau solde (minutes)' : 'Minutes' }}</span>
+            <input #timeMinutesInput type="number" min="0" step="1" formControlName="minutes" [readOnly]="savingTimeEdit()" />
+          </label>
+          <label *ngIf="edit.field === 'consumed'" class="field">
+            <span>Secondes</span>
+            <input type="number" min="0" max="59" step="1" formControlName="seconds" [readOnly]="savingTimeEdit()" />
+          </label>
+          <p *ngIf="timeEditError()" class="muted" role="alert">{{ timeEditError() }}</p>
+          <div class="actions">
+            <button type="button" class="ghost" [disabled]="savingTimeEdit()" (click)="closeTimeEdit()">Annuler</button>
+            <button type="submit" [disabled]="savingTimeEdit()">{{ savingTimeEdit() ? 'Enregistrement…' : 'Enregistrer' }}</button>
+          </div>
+        </form>
+      </div>
+
       <div class="modal-backdrop" *ngIf="activePayTargetSession() as session" (click)="closePaymentDialog()">
-        <div class="confirm-modal" (click)="$event.stopPropagation()">
-          <div class="section-head">
+        <div class="confirm-modal" appDraggableModal (click)="$event.stopPropagation()">
+          <div class="section-head" data-modal-drag-handle>
             <div>
               <h3>Regler la session</h3>
               <p class="meta">{{ session.customerName }}</p>
@@ -270,6 +323,10 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
                 <input type="number" min="0" step="0.01" formControlName="amountPaid" />
               </label>
               <p class="muted">Montant conseille : {{ paymentDialogTotalAmount(session) | number:'1.2-2' }} EUR</p>
+              <label class="checkbox">
+                <input type="checkbox" formControlName="withoutVat" />
+                <span>Pas de TVA</span>
+              </label>
               <ng-container *ngIf="canAddSubscriptionDuringPayment()">
                 <label class="field">
                   <span>Ajouter un abonnement</span>
@@ -302,16 +359,19 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
             </form>
             <div class="actions">
               <button type="button" class="ghost" (click)="closePaymentDialog()">Annuler</button>
-              <button type="button" class="ghost" (click)="confirmPaymentWithInvoice()">Valider et generer la facture PDF</button>
-              <button type="button" (click)="confirmPayment()">Valider le paiement</button>
+              <button type="button" class="secondary gift-action" (click)="giftPayment()" [disabled]="settlingPayment()" aria-label="Offrir le règlement" title="Offrir le règlement">
+                <ng-container *ngTemplateOutlet="giftIcon" />
+              </button>
+              <button type="button" class="ghost" (click)="confirmPaymentWithInvoice()" [disabled]="settlingPayment()">Valider et generer la facture PDF</button>
+              <button type="button" (click)="confirmPayment()" [disabled]="settlingPayment()">Valider le paiement</button>
             </div>
           </div>
         </div>
       </div>
 
       <div class="modal-backdrop" *ngIf="activeCustomerModal() as customer" (click)="closeCustomerModal()">
-        <div class="confirm-modal customer-modal" (click)="$event.stopPropagation()">
-          <div class="section-head">
+        <div class="confirm-modal customer-modal" appDraggableModal (click)="$event.stopPropagation()">
+          <div class="section-head" data-modal-drag-handle>
             <div>
               <h3>Fiche client</h3>
               <p class="meta">{{ customer.name }}</p>
@@ -327,7 +387,7 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
               <p><strong>Credit disponible :</strong> {{ customer.remainingMinutes }} min</p>
               <p><strong>Total paye sur tous les achats :</strong> {{ totalPaidPurchases(customer) | number:'1.2-2' }} EUR</p>
               <p><strong>Total paye sur forfaits et produits :</strong> {{ totalPaidSales(customer) | number:'1.2-2' }} EUR</p>
-              <p *ngIf="customer.debts.length > 0" class="debt-summary"><strong>Dettes :</strong> <span class="money-alert-icon debt-indicator" title="Dettes ouvertes"><span class="bill back"></span><span class="bill front"></span><span class="slash"></span></span></p>
+              <p *ngIf="hasOpenCustomerDebt(customer)" class="debt-summary"><strong>Dettes :</strong> <span class="money-alert-icon debt-indicator" title="Dettes ouvertes"><span class="bill back"></span><span class="bill front"></span><span class="slash"></span></span></p>
             </div>
 
             <div class="stack">
@@ -375,8 +435,8 @@ import { CustomerCommentComponent } from '../../customers/components/customer-co
         </div>
       </div>
       <div class="modal-backdrop" *ngIf="saleTargetSession() as session" (click)="closeSaleModal()">
-        <div class="confirm-modal" (click)="$event.stopPropagation()">
-          <div class="section-head">
+        <div class="confirm-modal" appDraggableModal (click)="$event.stopPropagation()">
+          <div class="section-head" data-modal-drag-handle>
             <div>
               <h3>{{ saleModalType() === 'subscription' ? 'Vendre un abonnement' : 'Vendre un produit' }}</h3>
               <p class="meta">{{ session.customerName }} - <span [class]="customerTypeChipClass(session.customerType)">{{ customerTypeLabel(session.customerType) }}</span></p>
@@ -451,6 +511,13 @@ export class SessionsPageComponent {
   readonly saleModalType = signal<'product' | 'subscription' | null>(null);
   readonly sellingSubscription = signal(false);
   readonly payTargetSession = signal<CafeSession | null>(null);
+  readonly settlingPayment = signal(false);
+  readonly timeEdit = signal<SessionTimeEdit | null>(null);
+  readonly savingTimeEdit = signal(false);
+  readonly timeEditError = signal('');
+  private readonly timeMinutesInput = viewChild<ElementRef<HTMLInputElement>>('timeMinutesInput');
+  private readonly injector = inject(Injector);
+  private timeEditTrigger: HTMLElement | null = null;
   readonly customerModalId = signal<string | null>(null);
   readonly customerPurchasesVisibleCount = signal(10);
   readonly paymentOfferIds = signal<string[]>([]);
@@ -479,7 +546,16 @@ export class SessionsPageComponent {
   readonly clientForm = this.fb.nonNullable.group({ customerName: [''] });
   readonly productSaleForm = this.fb.nonNullable.group({ productId: ['', Validators.required], quantity: [1, [Validators.required, Validators.min(1)]], createDebt: [false] });
   readonly subscriptionSaleForm = this.fb.nonNullable.group({ subscriptionOfferId: ['', Validators.required], createDebt: [false] });
-  readonly paymentResolutionForm = this.fb.nonNullable.group({ offerToAddId: [''], createSubscriptionDebt: [false], amountPaid: [0, [Validators.required, Validators.min(0)]] });
+  readonly timeEditForm = this.fb.nonNullable.group({
+    minutes: [0, [Validators.required, Validators.pattern(/^\d+$/), Validators.max(2147483647)]],
+    seconds: [0, [Validators.required, Validators.pattern(/^\d+$/), Validators.max(59)]],
+  });
+  readonly paymentResolutionForm = this.fb.nonNullable.group({
+    offerToAddId: [''],
+    createSubscriptionDebt: [false],
+    withoutVat: [false],
+    amountPaid: [0, [Validators.required, Validators.min(0)]],
+  });
   readonly currentFilters = this.fb.nonNullable.group({ term: [''], startedAfter: [''] });
   readonly dayFilters = this.fb.nonNullable.group({ term: [''], startedAfter: [''] });
 
@@ -679,10 +755,6 @@ export class SessionsPageComponent {
       this.error.set(customer.status !== 'ACTIVE' ? 'Ce client est inactif.' : 'Ce client a déjà une session ouverte.');
       return;
     }
-    if (!customer && this.customerResults().some((item) => item.name.trim().toLocaleLowerCase('fr') === customerName.toLocaleLowerCase('fr'))) {
-      this.error.set('Sélectionne le client existant dans la liste pour réutiliser sa fiche.');
-      return;
-    }
     this.startingSession.set(true);
     this.api.start(customer ? { customerId: customer.customerId } : { customerName }).subscribe({
       next: () => {
@@ -699,11 +771,74 @@ export class SessionsPageComponent {
     });
   }
 
+  openTimeEdit(session: CafeSession, field: SessionTimeEdit['field'], event: Event): void {
+    if (!this.canPay(session)) {
+      return;
+    }
+    this.timeEditTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.timeEditForm.reset({
+      minutes: field === 'credit' ? session.remainingMinutes : Math.floor(session.consumedSeconds / 60),
+      seconds: field === 'credit' ? 0 : session.consumedSeconds % 60,
+    });
+    this.timeEditError.set('');
+    this.error.set('');
+    this.notice.set('');
+    this.timeEdit.set({ session, field });
+    afterNextRender(() => this.timeMinutesInput()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  closeTimeEdit(): void {
+    if (!this.savingTimeEdit()) {
+      this.timeEdit.set(null);
+      this.timeEditTrigger?.focus();
+      this.timeEditTrigger = null;
+    }
+  }
+
+  saveTimeEdit(): void {
+    const edit = this.timeEdit();
+    if (!edit || this.savingTimeEdit()) {
+      return;
+    }
+    const { minutes, seconds } = this.timeEditForm.getRawValue();
+    const duration = minutes * 60 + seconds;
+    if (this.timeEditForm.invalid || (edit.field === 'consumed' && duration > 7 * 24 * 60 * 60)) {
+      this.timeEditError.set(edit.field === 'credit'
+        ? 'Saisissez un nombre entier de minutes, positif ou nul.'
+        : 'Saisissez une durée de 0 à 7 jours, avec 0 à 59 secondes.');
+      return;
+    }
+    if ((edit.field === 'credit' && minutes === edit.session.remainingMinutes)
+      || (edit.field === 'consumed' && duration === edit.session.consumedSeconds)) {
+      this.closeTimeEdit();
+      return;
+    }
+
+    const payload: SessionTimeAdjustment = edit.field === 'credit'
+      ? { creditBalanceMinutes: minutes }
+      : { consumedSeconds: duration };
+    this.savingTimeEdit.set(true);
+    this.timeEditError.set('');
+    this.error.set('');
+    this.api.adjustTime(edit.session.sessionId, payload).pipe(finalize(() => this.savingTimeEdit.set(false))).subscribe({
+      next: (updated) => {
+        this.current.update((sessions) => sessions.map((session) => session.sessionId === updated.sessionId ? updated : session));
+        if (this.sessionDetails()[updated.customerId]) {
+          this.refreshCustomerDetails(updated.customerId);
+        }
+        this.savingTimeEdit.set(false);
+        this.closeTimeEdit();
+        this.notice.set(edit.field === 'credit' ? 'Crédit mis à jour.' : 'Temps consommé mis à jour.');
+      },
+      error: (error: HttpErrorResponse) => this.error.set(this.resolveHttpError(error, 'Ajustement du temps impossible')),
+    });
+  }
+
   openPaymentDialog(session: CafeSession): void {
     const suggestedAmount = Number(Number(session.totalAmountDue ?? 0).toFixed(2));
     this.payTargetSession.set(session);
     this.paymentOfferIds.set([]);
-    this.paymentResolutionForm.reset({ offerToAddId: '', createSubscriptionDebt: false, amountPaid: suggestedAmount });
+    this.paymentResolutionForm.reset({ offerToAddId: '', createSubscriptionDebt: false, withoutVat: false, amountPaid: suggestedAmount });
     this.loadCustomerDetails(session.customerId);
     this.error.set('');
     this.notice.set('');
@@ -712,7 +847,7 @@ export class SessionsPageComponent {
   closePaymentDialog(): void {
     this.payTargetSession.set(null);
     this.paymentOfferIds.set([]);
-    this.paymentResolutionForm.reset({ offerToAddId: '', createSubscriptionDebt: false, amountPaid: 0 });
+    this.paymentResolutionForm.reset({ offerToAddId: '', createSubscriptionDebt: false, withoutVat: false, amountPaid: 0 });
   }
 
   openCustomerModal(customerId: string): void {
@@ -748,9 +883,26 @@ export class SessionsPageComponent {
     this.submitPayment(true);
   }
 
+  giftPayment(): void {
+    const session = this.activePayTargetSession();
+    if (!session || this.settlingPayment()) return;
+
+    this.settlingPayment.set(true);
+    this.error.set('');
+    this.api.gift(session.sessionId, this.paymentSelectedOffers().map((offer) => offer.offerId)).pipe(
+      finalize(() => this.settlingPayment.set(false)),
+    ).subscribe({
+      next: () => {
+        this.notice.set('Règlement offert.');
+        this.finishPayment(session);
+      },
+      error: (error: HttpErrorResponse) => this.error.set(this.resolveHttpError(error, 'Impossible d’offrir le règlement.')),
+    });
+  }
+
   private submitPayment(withInvoice: boolean): void {
     const session = this.activePayTargetSession();
-    if (!session) {
+    if (!session || this.settlingPayment()) {
       return;
     }
     if (this.paymentResolutionForm.invalid) {
@@ -771,10 +923,12 @@ export class SessionsPageComponent {
       amountPaid,
       subscriptionOfferIds: selectedOffers.map((offer) => offer.offerId),
       createSubscriptionDebt,
+      withoutVat: this.paymentResolutionForm.controls.withoutVat.value,
     };
 
+    this.settlingPayment.set(true);
     if (withInvoice) {
-      this.api.payWithInvoice(session.sessionId, payload).subscribe({
+      this.api.payWithInvoice(session.sessionId, payload).pipe(finalize(() => this.settlingPayment.set(false))).subscribe({
         next: (response: HttpResponse<Blob>) => {
           this.downloadPdf(response);
           this.onPaymentSuccess(session, selectedOffers, createSubscriptionDebt, true);
@@ -784,7 +938,7 @@ export class SessionsPageComponent {
       return;
     }
 
-    this.api.pay(session.sessionId, payload).subscribe({
+    this.api.pay(session.sessionId, payload).pipe(finalize(() => this.settlingPayment.set(false))).subscribe({
       next: () => {
         this.onPaymentSuccess(session, selectedOffers, createSubscriptionDebt, false);
       },
@@ -1014,6 +1168,10 @@ export class SessionsPageComponent {
     return this.formatSeconds(this.liveDisplayRemainingSeconds(session));
   }
 
+  formatCreditBalance(session: CafeSession): string {
+    return this.formatSeconds(session.remainingMinutes * 60);
+  }
+
   sessionState(session: CafeSession): SessionState {
     return this.sessionTable.stateOf(session);
   }
@@ -1146,16 +1304,16 @@ export class SessionsPageComponent {
   }
 
   paymentDialogRawOvertimeMinutes(session: CafeSession): number {
-    return Math.max(0, Number(session.consumedMinutes ?? 0) - Number(session.remainingMinutes ?? 0));
+    return session.billableMinutes ?? Math.max(0, Number(session.consumedMinutes ?? 0) - Number(session.remainingMinutes ?? 0));
   }
 
   paymentDialogOvertimeMinutes(session: CafeSession): number {
     const selectedOfferMinutes = this.paymentSelectedOffers().reduce((total, offer) => total + offer.includedMinutes, 0);
-    return Math.max(0, Number(session.consumedMinutes ?? 0) - (Number(session.remainingMinutes ?? 0) + selectedOfferMinutes));
+    return Math.max(0, this.paymentDialogRawOvertimeMinutes(session) - selectedOfferMinutes);
   }
 
   paymentDialogConnectionAmount(session: CafeSession): number {
-    if (this.paymentSelectedOffers().length === 0 && this.customerTypeLabel(session.customerType) !== 'Abonne') {
+    if (this.paymentSelectedOffers().length === 0) {
       return this.paymentDialogBaseConnectionAmount(session);
     }
     return this.calculateConnectionPrice(this.paymentDialogOvertimeMinutes(session));
@@ -1198,6 +1356,10 @@ export class SessionsPageComponent {
     URL.revokeObjectURL(blobUrl);
   }
 
+  hasOpenCustomerDebt(customer: CustomerDetails): boolean {
+    return customer.debts.some((debt) => debt.status === 'OPEN');
+  }
+
   private onPaymentSuccess(session: CafeSession, selectedOffers: SubscriptionOffer[], createSubscriptionDebt: boolean, withInvoice: boolean): void {
     const connection = this.paymentDialogConnectionAmount(session);
     const purchases = this.paymentDialogPurchaseAmount(session);
@@ -1213,10 +1375,32 @@ export class SessionsPageComponent {
     this.notice.set(
       `${subscriptionNotice}${withInvoice ? ' Facture PDF generee.' : ''} Total paye : ${dayTotal.toFixed(2)} EUR.`
     );
+    this.finishPayment(session);
+  }
+
+  private finishPayment(session: CafeSession): void {
     this.closePaymentDialog();
     this.closeSaleModal();
     this.refreshCustomerDetails(session.customerId);
     this.reload();
+  }
+
+  giftEntry(session: CafeSession, entry: SessionDetailEntry): void {
+    if (this.pendingEntryIds().has(entry.id)) return;
+    const request = entry.debtId
+      ? this.api.giftDebt(session.sessionId, entry.debtId)
+      : entry.saleId ? this.api.giftPurchase(session.sessionId, entry.saleId) : null;
+    if (!request) return;
+
+    this.pendingEntryIds.update((ids) => new Set([...ids, entry.id]));
+    this.error.set('');
+    request.pipe(finalize(() => this.finishEntryMutation(entry.id))).subscribe({
+      next: () => {
+        this.notice.set('Ligne offerte.');
+        this.refreshAfterDebtChange();
+      },
+      error: (error: HttpErrorResponse) => this.error.set(this.resolveHttpError(error, 'Impossible d’offrir cette ligne.')),
+    });
   }
 
   toggleEntryDebt(session: CafeSession, entry: SessionDetailEntry, event: Event): void {

@@ -25,7 +25,7 @@ Fournir un ecran `Sessions` compacte, orientee comptoir, qui centralise les acti
 
 ## Regles metier
 
-- un seul champ `Client` permet de rechercher et selectionner un client connu, journalier ou abonne, ou de saisir un nouveau nom
+- le champ `Client` permet de sélectionner un client existant par son ID ou de créer un client journalier à partir du nom saisi, y compris si des clients portent déjà ce nom
 - une pause est une vraie pause : aucun decompte de credit ni de temps pendant la pause
 - apres reprise, le temps de pause n'est pas ajoute au temps consomme
 - pour un client standard, le decompte visuel se fait a la seconde et l'arrondi a la minute superieure n'intervient qu'a l'arret
@@ -157,7 +157,7 @@ Fournir un ecran `Sessions` compacte, orientee comptoir, qui centralise les acti
 - le tri par client respecte l'ordre alphabetique francais, le tri par debut respecte la chronologie et le tri par etat respecte l'ordre fonctionnel documente, chacun dans les deux sens
 - les filtres de nom, date et etat se cumulent ; si aucune session ne correspond, un message explicite remplace les lignes
 - les actions de pause, reprise, paiement et detail restent disponibles et liees a la bonne session apres un tri ou un filtrage
-- la recherche client reutilise la fiche selectionnee quel que soit son type et refuse un doublon de session ouverte
+- une fiche sélectionnée est réutilisée quel que soit le type de client, avec une seule session ouverte par ID. Des homonymes peuvent avoir leurs propres sessions ouvertes en même temps.
 - Sur petit écran, la recherche et les filtres restent au-dessus du tableau. Lorsque la liste de suggestions dépasse sa hauteur maximale, elle défile dans son propre bloc.
 - le commentaire est persistant en base, facultatif et limite a 2000 caracteres, sans donnees prechargees
 - Après un échec d'enregistrement du commentaire, le texte saisi reste éditable et une nouvelle perte de focus peut relancer l'enregistrement.

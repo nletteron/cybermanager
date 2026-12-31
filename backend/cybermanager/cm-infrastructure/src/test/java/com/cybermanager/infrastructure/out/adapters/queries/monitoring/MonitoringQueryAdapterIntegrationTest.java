@@ -47,13 +47,22 @@ class MonitoringQueryAdapterIntegrationTest extends AbstractCybermanagerJpaTest 
         entityManager.flush();
         entityManager.clear();
 
-        var customers = adapter.getDailyCustomers(start, endExclusive);
+        var customers = adapter.getDailyCustomers(start, endExclusive, true);
         var activity = adapter.getDailyCustomerActivity(alice, start, endExclusive);
 
         assertThat(customers).extracting(customer -> customer.name()).containsExactly("Alice", "Bob");
         assertThat(customers.getFirst().purchasesTotal()).isEqualByComparingTo("11.00");
         assertThat(customers.getFirst().debtTotal()).isEqualByComparingTo("2.00");
         assertThat(customers.getFirst().collectedTotal()).isEqualByComparingTo("7.00");
+        var collections = customers.getFirst().collections();
+        assertThat(collections).hasSize(2);
+        assertThat(collections).filteredOn(item -> item.saleId().equals(unpaidSale)).singleElement().satisfies(item -> {
+            assertThat(item.saleAmount()).isEqualByComparingTo("4.00");
+            assertThat(item.openDebtAmount()).isEqualByComparingTo("4.00");
+            assertThat(item.collectedAmount()).isZero();
+        });
+        assertThat(collections.stream().map(item -> item.collectedAmount()).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .isEqualByComparingTo(customers.getFirst().collectedTotal());
         assertThat(customers.getLast().debtTotal()).isEqualByComparingTo("3.00");
         assertThat(customers.getLast().collectedTotal()).isZero();
         assertThat(activity.totalDebtCreated()).isEqualByComparingTo("2.00");
@@ -86,16 +95,44 @@ class MonitoringQueryAdapterIntegrationTest extends AbstractCybermanagerJpaTest 
         entityManager.flush();
         entityManager.clear();
 
-        var customers = adapter.getDailyCustomers(start, end);
+        var customers = adapter.getDailyCustomers(start, end, false);
         var activity = adapter.getVatActivity(start, end);
 
         assertThat(customers).extracting(customer -> customer.name()).containsExactly("Alice", "Bob");
+        assertThat(customers.getFirst().collections()).isEmpty();
         assertThat(customers.getFirst().vatTotal()).isEqualByComparingTo("5.00");
         assertThat(customers.getFirst().missingVatCount()).isEqualTo(1);
         assertThat(customers.getLast().vatTotal()).isEqualByComparingTo("1.00");
         assertThat(activity).extracting(VatActivityView::label)
                 .containsExactly("Temps de connexion", "Ancien achat", "Temps prépayé", "Abonnement", "Produits");
         assertThat(activity.get(1).vatAmount()).isNull();
+    }
+
+    @Test
+    void shouldShowGiftsByOfferDateWithoutCountingThemInMoneyOrVat() {
+        var start = LocalDateTime.of(2026, 8, 12, 0, 0);
+        var end = start.plusDays(1);
+        var alice = customer("Alice");
+        var bob = customer("Bob");
+        var giftedSale = sale(alice, start, "6.00", "Café", "PRODUCTS", "1.20");
+        gift(alice, giftedSale, start, start);
+        gift(alice, null, start, end);
+        gift(bob, null, start.minusDays(1), end.minusSeconds(1));
+        entityManager.flush();
+        entityManager.clear();
+
+        var customers = adapter.getDailyCustomers(start, end, true);
+        var detail = adapter.getDailyCustomerActivity(alice, start, end);
+        var giftOnlyDetail = adapter.getDailyCustomerActivity(bob, start, end);
+
+        assertThat(customers).extracting(customer -> customer.name()).containsExactly("Alice", "Bob");
+        assertThat(customers.getFirst().collections()).isEmpty();
+        assertThat(customers.getFirst().collectedTotal()).isZero();
+        assertThat(detail.sales()).isEmpty();
+        assertThat(detail.gifts()).extracting(gift -> gift.offeredAt()).containsExactly(start);
+        assertThat(detail.gifts().getFirst().amount()).isEqualByComparingTo("6.00");
+        assertThat(giftOnlyDetail.gifts()).extracting(gift -> gift.offeredAt()).containsExactly(end.minusSeconds(1));
+        assertThat(adapter.getVatActivity(start, end)).isEmpty();
     }
 
     private UUID customer(String name) {
@@ -141,6 +178,19 @@ class MonitoringQueryAdapterIntegrationTest extends AbstractCybermanagerJpaTest 
         debt.amount = new BigDecimal(amount);
         debt.status = status;
         entityManager.persist(debt);
+    }
+
+    private void gift(UUID customerId, UUID saleId, LocalDateTime createdAt, LocalDateTime offeredAt) {
+        var gift = new DebtJpaEntity();
+        gift.id = UUID.randomUUID();
+        gift.customerId = customerId;
+        gift.saleId = saleId;
+        gift.createdAt = createdAt;
+        gift.settledAt = offeredAt;
+        gift.label = "Cadeau";
+        gift.amount = new BigDecimal("6.00");
+        gift.status = "GIFT";
+        entityManager.persist(gift);
     }
 
 }

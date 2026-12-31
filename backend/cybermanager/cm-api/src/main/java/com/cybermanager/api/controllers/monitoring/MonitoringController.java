@@ -1,7 +1,9 @@
 package com.cybermanager.api.controllers.monitoring;
 
+import com.cybermanager.api.dtos.monitoring.CollectedSaleResponse;
 import com.cybermanager.api.dtos.monitoring.DayCustomerActivityResponse;
 import com.cybermanager.api.dtos.monitoring.DayCustomerResponse;
+import com.cybermanager.api.dtos.monitoring.GiftActivityResponse;
 import com.cybermanager.api.dtos.monitoring.SaleActivityResponse;
 import com.cybermanager.api.dtos.monitoring.SessionActivityResponse;
 import com.cybermanager.api.dtos.monitoring.VatActivityResponse;
@@ -34,9 +36,10 @@ public class MonitoringController {
     @GetMapping
     public ResponseEntity<List<DayCustomerResponse>> customers(
             @RequestParam(name = "startDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam(name = "endDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+            @RequestParam(name = "endDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(name = "includeCollections", defaultValue = "false") boolean includeCollections
     ) {
-        return ResponseEntity.ok(service.customers(startDate, endDate).stream()
+        return ResponseEntity.ok(service.customers(startDate, endDate, includeCollections).stream()
                 .map(view -> new DayCustomerResponse(
                         view.customerId(),
                         view.name(),
@@ -48,7 +51,11 @@ public class MonitoringController {
                         view.collectedTotal(),
                         view.sessionState(),
                         view.vatTotal(),
-                        view.missingVatCount()
+                        view.missingVatCount(),
+                        view.collections().stream()
+                                .map(item -> new CollectedSaleResponse(item.saleId(), item.label(), item.soldAt(),
+                                        item.saleAmount(), item.openDebtAmount(), item.collectedAmount()))
+                                .toList()
                 ))
                 .toList());
     }
@@ -90,6 +97,9 @@ public class MonitoringController {
                                 format(item.startedAt()),
                                 format(item.endedAt())
                         ))
+                        .toList(),
+                view.gifts().stream()
+                        .map(item -> new GiftActivityResponse(item.giftId(), item.label(), item.amount(), format(item.offeredAt())))
                         .toList(),
                 view.totalCollected(),
                 view.totalDebtCreated()

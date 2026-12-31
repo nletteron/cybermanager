@@ -40,13 +40,13 @@ public class ReattachDebtToSessionUseCase {
     }
 
     public void execute(ReattachDebtToSessionCommand command) {
-        var debt = debtRepository.findById(new DebtId(command.debtId()))
+        var session = sessionRepository.findByIdForUpdate(new SessionId(command.sessionId()))
+                .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.SESSION_NOT_FOUND, "Session not found"));
+        var debt = debtRepository.findByIdForUpdate(new DebtId(command.debtId()))
                 .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.DEBT_NOT_FOUND, "Debt not found"));
         if (debt.status() != DebtStatus.OPEN) {
             throw new BusinessException(BusinessErrorType.CONFLICT, BusinessErrorCode.DEBT_ALREADY_SETTLED, "Debt is already settled");
         }
-        var session = sessionRepository.findById(new SessionId(command.sessionId()))
-                .orElseThrow(() -> new BusinessException(BusinessErrorType.NOT_FOUND, BusinessErrorCode.SESSION_NOT_FOUND, "Session not found"));
         if (!session.customerId().equals(debt.customerId())) {
             throw new BusinessException(BusinessErrorType.CONFLICT, BusinessErrorCode.SESSION_CUSTOMER_MISMATCH, "Debt does not belong to the same customer");
         }
@@ -68,7 +68,8 @@ public class ReattachDebtToSessionUseCase {
                     sale.type(),
                     sale.soldAt(),
                     sale.lines(),
-                    sale.totalAmount()
+                    sale.totalAmount(),
+                    sale.vatExemptSessionId()
             ));
         } else {
             var soldAt = LocalDateTime.now();

@@ -32,7 +32,7 @@ Permettre de demarrer, suivre et terminer une session de connexion a partir d'un
 - un client journalier peut etre cree directement dans l'ecran sessions
 - un client existant, journalier ou abonne, doit etre retrouvable par nom et selectionnable dans la meme liste
 - la selection reutilise l'identifiant et la fiche du client ; elle ne cree pas de doublon
-- un nouveau nom peut demarrer une session avec creation d'un client journalier ; un nom correspondant exactement a un client propose exige de selectionner ce client
+- un nom saisi sans sélection crée un nouveau client journalier qui reçoit son propre ID. Plusieurs clients du même nom peuvent avoir chacun une session ouverte.
 - un abonne actif avec du credit doit pouvoir demarrer et terminer une session
 - un abonne sans credit disponible ne peut pas demarrer une nouvelle session
 - un abonne deja present dans `Sessions en cours` ne peut pas etre lance une seconde fois tant que sa session n'est pas terminee
@@ -109,6 +109,7 @@ Permettre de demarrer, suivre et terminer une session de connexion a partir d'un
 - l'ecran permet de saisir directement le nom d'un client journalier
 - le champ `Client` recherche tous les types de clients des les premieres lettres, sans blocs `Abonne existant` ou `Nouvel abonne`
 - les resultats affichent le nom, le type et le credit si applicable, sous forme de lignes sans encadre individuel
+- le bouton « Démarrer une session » réutilise la fiche sélectionnée. Une saisie seule crée automatiquement un client journalier, même si des homonymes figurent dans les résultats.
 - un client inactif ou ayant deja une session ouverte reste identifiable dans les resultats mais ne peut pas etre lance
 - modifier le nom annule la selection et les recherches precedentes afin d'eviter des resultats obsoletes
 - toutes les zones de recherche possedent un label explicite
@@ -138,11 +139,12 @@ Permettre de demarrer, suivre et terminer une session de connexion a partir d'un
 - l'interface privilegie des formulaires courts, compacts et des actions immediates pour un usage comptoir
 - les colonnes et tableaux sont compactes et scrollables pour supporter un grand nombre de sessions
 - les sessions en cours sont affichees sans pagination fonctionnelle cote ecran et utilisent toute la hauteur disponible avant scroll interne
-- le formulaire unique `Client` reste compact dans la colonne de gauche avec son action `Demarrer la session`
+- le formulaire unique `Client` reste compact dans la colonne de gauche avec son action « Démarrer une session »
 
 ## Criteres d'acceptation
 
 - un client journalier peut etre cree et demarre depuis l'ecran sessions
+- un abonné et deux clients journaliers du même nom peuvent avoir chacun une session ouverte, rattachée à leur propre ID
 - un client existant, journalier ou abonne, peut etre selectionne par nom et demarrer une session sans duplication de sa fiche
 - un abonne deja present dans `Sessions en cours` ne peut pas etre relance et un message d'erreur explicite est affiche
 - le tableau des sessions affiche les noms des clients et permet un tri croissant et decroissant depuis les colonnes `Client`, `Etat` et `Debut`

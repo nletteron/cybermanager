@@ -15,6 +15,16 @@ export interface DayCustomer {
   state: string;
   vatTotal: number;
   missingVatCount: number;
+  collections: CollectedSale[];
+}
+
+export interface CollectedSale {
+  saleId: string;
+  label: string;
+  soldAt: string;
+  saleAmount: number;
+  openDebtAmount: number;
+  collectedAmount: number;
 }
 
 export interface VatActivity {
@@ -39,11 +49,19 @@ export interface MonitoringSessionDetail {
   endedAt: string;
 }
 
+export interface MonitoringGiftDetail {
+  giftId: string;
+  label: string;
+  amount: number;
+  offeredAt: string;
+}
+
 export interface MonitoringCustomerDetail {
   customerId: string;
   name: string;
   sales: MonitoringSaleDetail[];
   sessions: MonitoringSessionDetail[];
+  gifts: MonitoringGiftDetail[];
   totalCollected: number;
   totalDebtCreated: number;
 }

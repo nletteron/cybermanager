@@ -46,11 +46,11 @@ class DeleteSessionEntryUseCaseTest {
 
     @BeforeEach
     void configureRepositories() {
-        when(sessions.findById(session.id())).thenReturn(Optional.of(session));
+        when(sessions.findByIdForUpdate(session.id())).thenReturn(Optional.of(session));
         when(sales.findById(firstSale.id())).thenReturn(Optional.of(firstSale));
         when(sales.findById(secondSale.id())).thenReturn(Optional.of(secondSale));
-        when(debts.findById(firstDebt.id())).thenReturn(Optional.of(firstDebt));
-        when(debts.findById(secondDebt.id())).thenReturn(Optional.of(secondDebt));
+        when(debts.findByIdForUpdate(firstDebt.id())).thenReturn(Optional.of(firstDebt));
+        when(debts.findByIdForUpdate(secondDebt.id())).thenReturn(Optional.of(secondDebt));
         when(debts.findByCustomerId(customer.id())).thenReturn(List.of(firstDebt, secondDebt));
     }
 
@@ -77,7 +77,7 @@ class DeleteSessionEntryUseCaseTest {
     @Test
     void shouldDeleteStandaloneDebtWithoutTouchingSales() {
         var debt = DebtRecord.create(customer.id(), "Session", Money.of("2"), LocalDateTime.now());
-        when(debts.findById(debt.id())).thenReturn(Optional.of(debt));
+        when(debts.findByIdForUpdate(debt.id())).thenReturn(Optional.of(debt));
 
         useCase.execute(new DeleteSessionEntryCommand(session.id().value(), null, debt.id().value()));
 
@@ -88,7 +88,7 @@ class DeleteSessionEntryUseCaseTest {
     @Test
     void shouldRejectAnotherCustomersDebtWithoutDeletingAnything() {
         var debt = DebtRecord.create(CustomerId.newId(), "Produit 1", Money.of("2"), LocalDateTime.now());
-        when(debts.findById(debt.id())).thenReturn(Optional.of(debt));
+        when(debts.findByIdForUpdate(debt.id())).thenReturn(Optional.of(debt));
 
         assertThrows(BusinessException.class, () ->
                 useCase.execute(new DeleteSessionEntryCommand(session.id().value(), null, debt.id().value())));
