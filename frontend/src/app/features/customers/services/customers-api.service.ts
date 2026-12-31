@@ -9,10 +9,11 @@ export class CustomersApiService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.usersApiUrl}/customers`;
 
-  search(term = '', type = '') {
+  search(term = '', type = '', visitDate = '') {
     let params = new HttpParams();
     if (term) params = params.set('term', term);
     if (type) params = params.set('type', type);
+    if (visitDate) params = params.set('visitDate', visitDate);
     return this.http.get<Customer[]>(this.baseUrl, { params });
   }
 

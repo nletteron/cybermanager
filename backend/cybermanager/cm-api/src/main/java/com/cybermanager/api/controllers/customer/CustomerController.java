@@ -7,6 +7,7 @@ import com.cybermanager.api.mappers.customer.CustomerApiMapper;
 import com.cybermanager.application.usecases.customer.*;
 import com.cybermanager.domain.queries.customer.*;
 import com.cybermanager.infrastructure.out.adapters.security.users.JwtAccessTokenReader;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -73,9 +74,10 @@ public class CustomerController {
     @GetMapping
     public ResponseEntity<List<CustomerResponse>> search(
             @RequestParam(name = "term", required = false) String term,
-            @RequestParam(name = "type", required = false) String type
+            @RequestParam(name = "type", required = false) String type,
+            @RequestParam(name = "visitDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate visitDate
     ) {
-        return ResponseEntity.ok(searchCustomersUseCase.execute(new SearchCustomersQuery(term, type)).stream()
+        return ResponseEntity.ok(searchCustomersUseCase.execute(new SearchCustomersQuery(term, type, visitDate)).stream()
                 .map(view -> new CustomerResponse(view.customerId(), view.name(), view.type(), view.status(), view.remainingMinutes(), view.openDebtAmount()))
                 .toList());
     }

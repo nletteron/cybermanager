@@ -9,6 +9,7 @@ import com.cybermanager.infrastructure.out.adapters.persistences.repositories.cu
 import com.cybermanager.infrastructure.out.entities.customer.CustomerJpaEntity;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -66,6 +67,14 @@ public class CustomerRepositoryAdapter implements CustomerRepository {
         }
 
         return entities.stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public List<Customer> searchByVisitDate(String term, CustomerType type, LocalDate visitDate) {
+        String search = term == null ? "" : term.trim();
+        String typeName = type == null ? null : type.name();
+        return repository.findByVisitDate(visitDate.atStartOfDay(), visitDate.plusDays(1).atStartOfDay(), search, typeName)
+                .stream().map(this::toDomain).toList();
     }
 
     private Customer toDomain(CustomerJpaEntity entity) {

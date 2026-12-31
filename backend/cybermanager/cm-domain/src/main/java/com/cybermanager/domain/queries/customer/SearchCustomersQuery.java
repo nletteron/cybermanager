@@ -1,5 +1,7 @@
 package com.cybermanager.domain.queries.customer;
 
-public record SearchCustomersQuery(String term, String type) {
+import java.time.LocalDate;
+
+public record SearchCustomersQuery(String term, String type, LocalDate visitDate) {
 
 }

@@ -72,6 +72,7 @@ Permettre la consultation, la recherche, la creation et la mise a jour des clien
 
 ### API
 - GET /api/customers
+- Le paramètre facultatif `visitDate` (`AAAA-MM-JJ`) filtre les clients ayant démarré une session ou effectué un achat pendant la journée demandée. Sans ce paramètre, la recherche porte sur tous les clients. Les filtres de nom et de type peuvent être combinés avec la date.
 - GET /api/customers/{id}
 - POST /api/customers
 - PUT /api/customers/{id}
@@ -102,9 +103,10 @@ Permettre la consultation, la recherche, la creation et la mise a jour des clien
 - customer-purchases-table
 
 ### Navigation et comportements UI
-- l'ecran charge les clients connus du systeme
+- l’écran charge les clients ayant commencé une session ou effectué un achat aujourd’hui. Le filtre `Date de passage` permet de choisir une autre journée, et `Toutes les dates` inclut les fiches sans passage
 - toutes les zones de recherche possedent un label explicite
-- la recherche client par nom filtre la liste immediatement
+- la recherche par nom filtre les résultats sur le serveur en conservant la date active
+- après la création d’un client, sa fiche s’ouvre même si elle ne correspond pas au filtre courant
 - la taille de page est configurable et la pagination reste dans la page
 - le tableau client reste compact pour afficher plus de lignes avec moins d'espace vertical
 - la creation permet de choisir entre `Client` et `Abonne`

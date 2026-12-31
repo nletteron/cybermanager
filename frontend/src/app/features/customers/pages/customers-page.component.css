@@ -1,5 +1,6 @@
-    .filters-grid { grid-template-columns: repeat(2, max-content); justify-content: start; }
+    .filters-grid { grid-template-columns: repeat(4, max-content); justify-content: start; }
     .filters-grid .field input, .filters-grid .field select { width: auto; min-width: 10rem; max-width: 12rem; border-radius: 999px; background: #fff; }
+    .clear-visit-date { align-self: end; justify-self: start; }
     .panel-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.85rem; flex-wrap: wrap; width: 100%; }
     .grid { display: grid; grid-template-columns: minmax(0, 1fr) 0fr; gap: 1.25rem; align-items: start; transition: grid-template-columns 220ms ease-out; }
     .grid.panel-open { grid-template-columns: minmax(0, 1.2fr) minmax(24rem, 1fr); }

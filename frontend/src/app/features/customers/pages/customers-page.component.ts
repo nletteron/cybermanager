@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, EMPTY, finalize, merge, startWith, Subject, switchMap, tap } from 'rxjs';
 
 import { DraggableModalDirective } from '../../../shared/directives/draggable-modal.directive';
 import { ResultMessageDirective } from '../../../shared/directives/result-message.directive';
@@ -33,16 +33,20 @@ import { SubscriptionOffersApiService } from '../../subscriptions/services/subsc
             <button *ngIf="!isPanelOpen()" type="button" class="secondary" (click)="openCreatePanel()">Creer un nouveau client</button>
           </div>
         </div>
-        <p class="lede">Les clients journaliers et abonnes crees depuis l'ecran sessions apparaissent ici. Cette page permet aussi de creer des clients et des abonnes.</p>
       </header>
 
       <ng-container [appResultMessage]="error()" />
       <ng-container [appResultMessage]="notice()" resultKind="success" />
 
-      <div class="filters-grid collapsible" [class.is-collapsed]="!showFilters()" [formGroup]="filters">
+      <div class="filters-grid collapsible" [class.is-collapsed]="!showFilters()" [attr.inert]="showFilters() ? null : ''" [formGroup]="filters">
         <label class="field">
           <span>Recherche</span>
           <input formControlName="term" placeholder="Filtrer par nom" />
+        </label>
+
+        <label class="field">
+          <span>Date de passage</span>
+          <input type="date" formControlName="visitDate" />
         </label>
 
         <label class="field">
@@ -51,6 +55,8 @@ import { SubscriptionOffersApiService } from '../../subscriptions/services/subsc
             <option *ngFor="let size of pageSizeOptions" [value]="size">{{ size }}</option>
           </select>
         </label>
+        <button type="button" class="ghost clear-visit-date" (click)="filters.controls.visitDate.setValue('')"
+          [disabled]="!filters.controls.visitDate.value">Toutes les dates</button>
       </div>
 
       <div class="grid" [class.panel-open]="isPanelOpen()">
@@ -58,8 +64,13 @@ import { SubscriptionOffersApiService } from '../../subscriptions/services/subsc
           <div class="panel-header">
             <div class="panel-actions">
               <p class="summary">
-                {{ filteredCustomers().length }} client{{ filteredCustomers().length > 1 ? 's' : '' }}
-                <span *ngIf="filteredCustomers().length !== customers().length">sur {{ customers().length }}</span>
+                <ng-container *ngIf="!loading(); else loadingCustomers">
+                  {{ customers().length }} client{{ customers().length > 1 ? 's' : '' }}
+                </ng-container>
+                <ng-template #loadingCustomers>Chargement…</ng-template>
+                <span *ngIf="filters.controls.visitDate.value as visitDate">
+                  · Passage du {{ visitDate | date:'dd/MM/yyyy' }}
+                </span>
               </p>
               <div class="pager" *ngIf="totalPages() > 1">
                 <button type="button" class="ghost" (click)="previousPage()" [disabled]="currentPage() === 1">Precedent</button>
@@ -88,7 +99,7 @@ import { SubscriptionOffersApiService } from '../../subscriptions/services/subsc
                 <td><button type="button" (click)="open(item.customerId)">Ouvrir</button></td>
               </tr>
 
-              <tr *ngIf="paginatedCustomers().length === 0">
+              <tr *ngIf="!loading() && !searchFailed() && paginatedCustomers().length === 0">
                 <td colspan="5" class="empty">Aucun client pour ce filtre.</td>
               </tr>
             </tbody>
@@ -249,9 +260,12 @@ export class CustomersPageComponent {
   private readonly salesApi = inject(SalesApiService);
   private readonly offersApi = inject(SubscriptionOffersApiService);
   private readonly fb = inject(FormBuilder);
+  private readonly refreshCustomers = new Subject<void>();
 
   readonly pageSizeOptions = [5, 10, 20, 50];
   readonly customers = signal<Customer[]>([]);
+  readonly loading = signal(true);
+  readonly searchFailed = signal(false);
   readonly offers = signal<SubscriptionOffer[]>([]);
   readonly products = signal<Product[]>([]);
   readonly selected = signal<CustomerDetails | null>(null);
@@ -263,8 +277,8 @@ export class CustomersPageComponent {
   readonly error = signal('');
   readonly notice = signal('');
 
-  readonly filters = this.fb.nonNullable.group({ term: [''], pageSize: [10] });
-  readonly filterState = signal(this.filters.getRawValue());
+  readonly filters = this.fb.nonNullable.group({ term: [''], visitDate: [this.today()], pageSize: [10] });
+  readonly pageSize = signal(10);
   readonly createForm = this.fb.nonNullable.group({
     name: ['', Validators.required],
     type: ['WALK_IN' as 'WALK_IN' | 'SUBSCRIBER'],
@@ -282,58 +296,58 @@ export class CustomersPageComponent {
     createDebt: [false],
   });
 
-  readonly filteredCustomers = computed(() => {
-    const term = this.filterState().term.trim().toLocaleLowerCase();
-    return this.customers().filter((item) => term.length === 0 || item.name.toLocaleLowerCase().includes(term));
-  });
-
-  readonly totalPages = computed(() => {
-    const pageSize = Number(this.filterState().pageSize) || 10;
-    return Math.max(1, Math.ceil(this.filteredCustomers().length / pageSize));
-  });
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.customers().length / this.pageSize())));
 
   readonly currentPage = computed(() => Math.min(this.page(), this.totalPages()));
 
   readonly paginatedCustomers = computed(() => {
-    const pageSize = Number(this.filterState().pageSize) || 10;
+    const pageSize = this.pageSize();
     const start = (this.currentPage() - 1) * pageSize;
-    return this.filteredCustomers().slice(start, start + pageSize);
+    return this.customers().slice(start, start + pageSize);
   });
 
   constructor() {
-    this.load();
+    const filtersChanged = merge(
+      this.filters.controls.term.valueChanges.pipe(debounceTime(150), distinctUntilChanged()),
+      this.filters.controls.visitDate.valueChanges.pipe(distinctUntilChanged()),
+    ).pipe(tap(() => this.page.set(1)));
+    merge(this.refreshCustomers, filtersChanged).pipe(
+      startWith(undefined),
+      switchMap(() => {
+        this.loading.set(true);
+        this.searchFailed.set(false);
+        this.customers.set([]);
+        this.error.set('');
+        const { term, visitDate } = this.filters.getRawValue();
+        return this.api.search(term.trim(), '', visitDate).pipe(
+          catchError((error: HttpErrorResponse) => {
+            this.searchFailed.set(true);
+            this.error.set(this.resolveHttpError(error, 'Chargement des clients impossible.'));
+            return EMPTY;
+          }),
+          finalize(() => this.loading.set(false)),
+        );
+      }),
+      takeUntilDestroyed(),
+    ).subscribe((customers) => this.customers.set(customers));
+
+    this.filters.controls.pageSize.valueChanges.pipe(takeUntilDestroyed()).subscribe((size) => {
+      this.pageSize.set(Number(size));
+      this.page.set(1);
+    });
     this.loadOffers();
     this.productsApi.search('', 'ACTIVE', '').subscribe((products) => this.products.set(products));
-
-    this.filters.controls.term.valueChanges.pipe(
-      debounceTime(150),
-      distinctUntilChanged(),
-      takeUntilDestroyed(),
-    ).subscribe(() => {
-      this.filterState.set({
-        term: this.filters.controls.term.value ?? '',
-        pageSize: Number(this.filters.controls.pageSize.value ?? 10),
-      });
-      this.page.set(1);
-    });
-
-    this.filters.controls.pageSize.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
-      this.filterState.set({
-        term: this.filters.controls.term.value ?? '',
-        pageSize: Number(this.filters.controls.pageSize.value ?? 10),
-      });
-      this.page.set(1);
-    });
   }
 
   load(): void {
-    this.api.search('').subscribe({
-      next: (items) => {
-        this.customers.set(items);
-        this.error.set('');
-      },
-      error: (error: HttpErrorResponse) => this.error.set(error.error?.message ?? 'Chargement impossible'),
-    });
+    this.refreshCustomers.next();
+  }
+
+  private today(): string {
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${now.getFullYear()}-${month}-${day}`;
   }
 
   loadOffers(): void {
@@ -400,16 +414,16 @@ export class CustomersPageComponent {
       type: payload.type,
       subscriptionOfferId: payload.type === 'SUBSCRIBER' ? payload.subscriptionOfferId : null,
     }).subscribe({
-      next: () => {
-        this.notice.set('Client enregistre.');
-        this.closePanel();
+      next: (customer) => {
+        this.notice.set('Client enregistré.');
         this.load();
+        this.open(customer.customerId, 'Client enregistré.');
       },
       error: (error: HttpErrorResponse) => this.error.set(this.resolveHttpError(error, 'Creation impossible')),
     });
   }
 
-  open(customerId: string): void {
+  open(customerId: string, notice = ''): void {
     this.api.get(customerId).subscribe({
       next: (customer) => {
         this.selected.set(customer);
@@ -418,7 +432,7 @@ export class CustomersPageComponent {
         this.subscriptionSaleForm.reset({ subscriptionOfferId: '', quantity: 1, createDebt: false });
         this.productSaleForm.reset({ productId: '', quantity: 1, createDebt: false });
         this.error.set('');
-        this.notice.set('');
+        this.notice.set(notice);
         this.isPanelOpen.set(true);
       },
       error: (error: HttpErrorResponse) => this.error.set(this.resolveHttpError(error, 'Chargement de la fiche impossible')),
